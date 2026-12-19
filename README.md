@@ -54,6 +54,7 @@ updates the kit's own files and never touches the project's config, policy, cont
 
 - **A new intake source** (Datadog, Vercel logs, a support inbox, Linear): copy `factory/sources/_template.md`. No code.
 - **A new reviewer** (performance, accessibility, copy): add `.claude/agents/factory-review-<role>.md` following an existing reviewer, plus one line in `config.json` `reviewers`. Give it `when` globs to run only on matching changes. The dashboard picks it up.
+- **Drive the real app in reviews**: give the project a `verify-<app>` skill (`/factory setup` step 5 generates one with pstack's create-verification-skill), then a `verify_stack` in `config.json`. The orchestrator starts one stack per review round (`factory.py stack <job> up|down`), reviewers drive it and run its security probes, and evidence lands in `round-N/evidence/`.
 - **More checks**: add to a repo's `checks` in `config.json`, with `when` globs so they run only when their files change.
 - **Several repos in one job** (a web app and its API): list both in `repos`; the spec names which it touches, and each gets its own worktree and branch.
 - **A new upstream skill**: add it to `vendor/manifest.json`, `python3 vendor/vendor.py sync`, and give it a line in `factory/playbooks.md`.
@@ -64,6 +65,7 @@ updates the kit's own files and never touches the project's config, policy, cont
 - The factory **never pushes or deploys**. Merges are local, `--no-ff`, and only of the exact commit that passed verification, on top of the current base.
 - Agents run in their own **git worktrees**; the guard blocks writes to the main checkout.
 - The orchestrator **runs the checks itself**; the builder's "tests pass" is not evidence.
+- **Verification before prose.** This follows Lauren Tan's trust pyramid: deterministic checks first, then runtime verification, then prose. With a `verify_stack`, reviewers run the real app and attack it (route exposure, cross-tenant reads) instead of reasoning about it.
 - **Brakes**: two review rounds and two verify retries, then a human. Intake files tickets but never starts work.
 - **Raw intake and job records are gitignored**: they can hold customer data.
 

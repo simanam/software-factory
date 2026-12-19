@@ -16,6 +16,10 @@ and ponytail, installed into FreightPassport (Docket) and usable in any other re
 - [x] Install into FreightPassport, fitted to Docket (web + docket-api)
 - [x] v1.1: vendor upstream skills verbatim (`vendor/`, pinned, licensed, lock-checked), playbook overlay wiring each agent to them, tests that every pointer resolves and every copy is untouched
 - [x] v1.1: `/factory setup` step to generate a `verify-<app>` skill with pstack's create-verification-skill
+- [x] v1.2: `factory.py stack <job> up|down` + `verify_stack` config. One shared running app per review round, recorded in `round-N/stack.md`. Teardown happens even after a failed start, and `{worktree:<repo>?}` falls back to the main repo. Reviewers drive the app (reviewing.md 3b), and the security reviewer runs the project's probes first
+- [x] FreightPassport: `verify-docket` generated and proven end to end (up, doctor, a journey at 390 and 1440, probe, down, evidence kept), and the stack proven through a throwaway factory job
+- [ ] Deterministic security layer in `verify`, run before any LLM: gitleaks on the diff, osv-scanner / npm audit when a lockfile changes, semgrep with a small ruleset. A finding fails verify the way a red test does. Decide with Aman which tools to use, and whether to install them or run them through npx/docker
+- [ ] Property-based or formal checks where they pay off, money math first (cents, `computeProfit`)
 - [ ] Prove agents follow the playbooks: first real job, read each agent's output for the skill's fingerprints (red-before-green, Spec/Standards axes, Confidence lines)
 - [ ] First real job through the loop, with the dashboard open; fix what it finds
 - [ ] Later modules: GitHub PR mode, scheduled intake via `/schedule`

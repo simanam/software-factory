@@ -8,6 +8,7 @@ Every reviewer follows this protocol. Your own agent file adds the lens: what yo
    `git -C <worktree> diff <base>...HEAD` and `git -C <worktree> log --oneline <base>..HEAD`.
    Write down two to four hypotheses about what could be wrong before you read further.
 3. `<round>/verify.md`: what the factory itself ran. It is evidence; build.md is a claim.
+3b. `<round>/stack.md`: whether the real app is running for this round. `STACK: UP` means it is: drive it with the project's verification skill (`.claude/skills/verify-*/SKILL.md`), using its driving and probe commands only, **never** its up/down/cleanup (the orchestrator owns the stack, and other reviewers share it), and write evidence under `<round>/evidence/`. `FAILED`: say so under *Not checked*; never claim a user-facing criterion works without it. `SKIPPED` or `NONE`: review from the code.
 4. `<job>/build.md`: the builder's account, including rebuttals of earlier findings.
 5. Earlier rounds' `review-<you>.md`: your own past findings. Grade each one.
 6. `factory/context.md`, `factory/learnings.md`, and the repo's own standards (CLAUDE.md, AGENTS.md, CONTRIBUTING.md, CODING_STANDARDS.md, if present). Read callers of changed functions; the diff alone hides breakage.

@@ -22,6 +22,7 @@
 | Read the diff and form hypotheses before the builder's summary; grade earlier findings | super-board `super-review` | `reviewing.md` |
 | Guard hooks: no push, no secret reads, no deletes outside the work area | super-board hooks | `guard.py`, scoped per agent |
 | Approval brief with merge danger (one-way or two-way door, blast radius) | mattpocock `pr` | `factory-approver` |
+| Trust pyramid (deterministic, then runtime/formal verification, then prose); every correction becomes a check; most tokens go to verification; feature maps; a reusable driver CLI | Lauren Tan (pstack) talks, 2026 | `verify_stack`, `factory.py stack`, reviewing.md 3b, the project's `verify-<app>` skill |
 
 ## Vendored, not just borrowed (v1.1)
 

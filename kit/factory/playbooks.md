@@ -73,12 +73,13 @@ decide which file you write, its format, and which commands you may run. In part
   yourself for each candidate instead of in parallel sub-tasks; write findings in the factory's
   format with a `Confidence: <n>/10` line, and mark each `must` (it overrides the skill's
   High/Medium label for the verdict).
+- **Run before you read, when you can.** If `<round>/stack.md` says `STACK: UP` and the project's verification skill has a security probe (route exposure, cross-tenant reads), run it and quote its result. A probe failure is a `must` with the probe's output as proof. Runtime evidence outranks a reading of the diff; the reading covers what no probe exercises.
 - `factory/context.md` names the project's own security invariants. A diff that breaks one is a
   finding even where the skill's exclusions would drop it.
 
 ## review-ux and review-ui
-- If the project has a verification skill (`.claude/skills/verify-*/SKILL.md`), use it to drive
-  the real app through the changed journey, at the phone and desktop widths `factory/context.md`
+- If `<round>/stack.md` says `STACK: UP`, use the project's verification skill
+  (`.claude/skills/verify-*/SKILL.md`) to drive the real app through the changed journey, at the phone and desktop widths `factory/context.md`
   names. Evidence from a real run outranks reading JSX.
 - `pstack/principle-prove-it-works/SKILL.md`: measure (computed sizes, contrast ratios,
   `scrollWidth`) rather than eyeball a screenshot.

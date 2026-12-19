@@ -132,11 +132,12 @@ Fit the factory to this repo. Read `.claude/skills/factory/setup.md` and follow 
 **4. Verify and review.**
 1. `F plan-round <id>` opens round N.
 2. `F verify <id>`. On `FAIL` with attempts left: resume the builder: "Verification failed: read <round>/verify.md, fix, commit, then append a note to the current round in build.md." Wait for it, then `F verify <id>` again. Out of attempts: needs-human, note "verify keeps failing".
-3. `F reviewers <id>` lists the reviewers to run and writes PASS files for skipped ones. Spawn every listed reviewer **in one message, in parallel**, each with: the job folder, the round folder, each repo's worktree path and base branch, and "Write <round>/review-<role>.md." Use `subagent_type` = the reviewer's `agent`.
-4. `F round-status <id>`. If `missing` or `invalid` is non-empty, re-spawn only those reviewers (once). Then check again. Never continue while `complete` is false.
-5. `result: CHANGES` and `rounds_left > 0`: `F set <id> stage=build note="round N: <which reviewers>"`. Resume the builder (rule 5): "Round N reviews are in <round folder>. Fix every must finding, or rebut it with a concrete case. Append ## Round N+1 to build.md." Then repeat step 4.
-6. `result: CHANGES` and `rounds_left == 0`: needs-human, note "still CHANGES after N rounds: <reviewers>".
-7. `result: PASS`: continue.
+3. `F stack <id> up` starts the project's verification stack once for the whole round (when `verify_stack` is configured and the diff touches its `when` globs), and writes `<round>/stack.md`. Reviewers share it and never start or stop one themselves. `FAILED` does not stop the round: reviewers report it.
+4. `F reviewers <id>` lists the reviewers to run and writes PASS files for skipped ones. Spawn every listed reviewer **in one message, in parallel**, each with: the job folder, the round folder, each repo's worktree path and base branch, and "Write <round>/review-<role>.md." Use `subagent_type` = the reviewer's `agent`.
+5. `F round-status <id>`. If `missing` or `invalid` is non-empty, re-spawn only those reviewers (once). Then check again. Never continue while `complete` is false. Then `F stack <id> down`, every time, whatever the result.
+6. `result: CHANGES` and `rounds_left > 0`: `F set <id> stage=build note="round N: <which reviewers>"`. Resume the builder (rule 5): "Round N reviews are in <round folder>. Fix every must finding, or rebut it with a concrete case. Append ## Round N+1 to build.md." Then repeat step 4.
+7. `result: CHANGES` and `rounds_left == 0`: needs-human, note "still CHANGES after N rounds: <reviewers>".
+8. `result: PASS`: continue.
 
 **5. Approve.** `F set <id> stage=approve`. Spawn `factory-approver` with the job folder, the final round folder, and the worktrees. Then `F decision <id>`.
 - `APPROVE` and `merge_on_approve` is true: **Merge**.

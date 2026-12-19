@@ -580,6 +580,68 @@ def cmd_intake_record(a):
 
 # ---------------------------------------------------------------- doctor
 
+def cmd_stack(a):
+    """Bring the project's verification stack up (or down) once per review round.
+
+    Reviewers that drive the real app share ONE running stack started here, by the
+    orchestrator, so parallel reviewers never race to start their own. Configured as
+    `verify_stack: {up, down, when?, timeout_s?}`; placeholders: {worktree:<repo>} (refused if the job lacks it),
+    {worktree:<repo>?} (falls back to the repo's main checkout),
+    {evidence} (round-N/evidence), {job}, {round}. Writes round-N/stack.md, whose first
+    line is STACK: UP | FAILED | SKIPPED | NONE | DOWN."""
+    cfg = config()
+    b = board()
+    j = job(b, a.job)
+    if not j["round"]:
+        die("no round open; run plan-round first")
+    st = cfg.get("verify_stack")
+    rd = round_dir(j)
+    rd.mkdir(parents=True, exist_ok=True)
+    evidence = rd / "evidence"
+
+    def render(cmd):
+        cmd = cmd.replace("{evidence}", str(evidence)).replace("{job}", j["id"]).replace("{round}", str(j["round"]))
+        for name, r in j["repos"].items():
+            cmd = cmd.replace("{worktree:" + name + "}", r["worktree"]).replace("{worktree:" + name + "?}", r["worktree"])
+        # {worktree:<repo>?} falls back to the repo's main checkout when this job did not touch it.
+        for name in re.findall(r"\{worktree:([\w-]+)\?\}", cmd):
+            cmd = cmd.replace("{worktree:" + name + "?}", str(repo_path(repo_by_name(cfg, name))))
+        missing = re.findall(r"\{worktree:([\w-]+)\}", cmd)
+        if missing:
+            die(f"verify_stack names worktree(s) {missing} that this job does not have")
+        return cmd
+
+    def record(status, detail=""):
+        write_atomic(rd / "stack.md", f"STACK: {status}\n\n{detail}\n")
+        j["rounds"][-1]["stack"] = status
+        j["updated"] = now()
+        save(b)
+        log(j["id"], f"stack {a.action}", status)
+        out({"stack": status, "file": str(rd / "stack.md"), "evidence": str(evidence)})
+
+    if not st:
+        return record("NONE", "No verify_stack configured: reviewers review from the code.")
+    if a.action == "down":
+        if j["rounds"][-1].get("stack") != "UP":
+            return out({"stack": j["rounds"][-1].get("stack", "NONE"), "note": "not up; nothing to stop"})
+        code, text = run_shell(render(st["down"]), PROJECT, 300)
+        return record("DOWN" if code == 0 else "FAILED", f"$ {st['down']}\nexit {code}\n```\n" + "\n".join(text.splitlines()[-20:]) + "\n```")
+    if st.get("when"):
+        files = [f for r in j["repos"].values() for f in changed_files(Path(r["worktree"]), r["base"])]
+        if not any(matches(f, st["when"]) for f in files):
+            return record("SKIPPED", "No changed file matches verify_stack.when: nothing user-facing to drive.")
+    evidence.mkdir(parents=True, exist_ok=True)
+    cmd = render(st["up"])
+    code, text = run_shell(cmd, PROJECT, int(st.get("timeout_s", 600)))
+    tail = "\n".join(text.splitlines()[-30:])
+    if code != 0:
+        # A half-started stack is still ours to stop.
+        if st.get("down"):
+            run_shell(render(st["down"]), PROJECT, 300)
+        return record("FAILED", f"$ {st['up']}\nexit {code}\n```\n{tail}\n```\nReviewers must say the stack failed, not that the app works.")
+    record("UP", f"$ {st['up']}\nevidence: {evidence}\n```\n{tail}\n```")
+
+
 def cmd_doctor(a):
     ok = True
 
@@ -620,6 +682,11 @@ def cmd_doctor(a):
         say("OK", f"worktree root {root}")
     except OSError as e:
         say("FAIL", f"worktree root {root}: {e}")
+    vs = cfg.get("verify_stack")
+    if vs:
+        say("OK" if vs.get("up") and vs.get("down") else "FAIL", "verify_stack has up and down" if vs.get("up") and vs.get("down") else "verify_stack needs both up and down")
+    else:
+        say("INFO", "no verify_stack: reviewers review from the code, never the running app")
     for f in ["context.md", "policy.md", "learnings.md", "backlog.md"]:
         say("OK" if (FACTORY / f).exists() else "WARN", f"factory/{f}")
     print("\nhealthy" if ok else "\nNOT healthy")
@@ -660,6 +727,11 @@ def main():
     c.add_argument("job")
     c.add_argument("--repos", help="comma-separated repo names (default: first repo)")
     c.set_defaults(fn=cmd_worktrees)
+
+    c = s.add_parser("stack", help="bring the verify stack up/down for the current round (writes round-N/stack.md)")
+    c.add_argument("job")
+    c.add_argument("action", choices=["up", "down"])
+    c.set_defaults(fn=cmd_stack)
 
     c = s.add_parser("merge", help="merge job branches into base, locally; never pushes")
     c.add_argument("job")

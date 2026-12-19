@@ -136,6 +136,48 @@ class FactoryTest(unittest.TestCase):
         self.assertEqual(self.J("verify", jid)["verify"], "PASS")
         return jid, wt
 
+    def test_verify_stack_up_down_skip_and_failure(self):
+        jid, wt = self.start_job()
+        self.F("plan-round", jid)
+        rd = self.repo / f"factory/jobs/{jid}/round-1"
+        self.assertEqual(self.J("stack", jid, "up")["stack"], "NONE")        # nothing configured
+        cfg_path = self.repo / "factory/config.json"
+        cfg = json.loads(cfg_path.read_text())
+        cfg["verify_stack"] = {"up": "echo up {job} {worktree:proj} > {evidence}/up.txt",
+                               "down": "echo down > {evidence}/down.txt", "when": ["ui/**"]}
+        cfg_path.write_text(json.dumps(cfg))
+        (wt / "ok.txt").write_text("ok")
+        sh("git add -A && git commit -qm ok", wt)
+        self.assertEqual(self.J("stack", jid, "up")["stack"], "SKIPPED")     # nothing under ui/ changed
+        (wt / "ui").mkdir()
+        (wt / "ui/page.txt").write_text("p")
+        sh("git add -A && git commit -qm ui", wt)
+        self.assertEqual(self.J("stack", jid, "up")["stack"], "UP")
+        self.assertEqual((rd / "evidence/up.txt").read_text().split(), ["up", jid, str(wt)])
+        self.assertTrue((rd / "stack.md").read_text().startswith("STACK: UP"))
+        self.assertEqual(self.J("stack", jid, "down")["stack"], "DOWN")
+        self.assertTrue((rd / "evidence/down.txt").exists())
+        # a failing up is FAILED, and the half-started stack is still torn down
+        (rd / "evidence/down.txt").unlink()
+        cfg["verify_stack"]["up"] = "exit 3"
+        cfg_path.write_text(json.dumps(cfg))
+        self.assertEqual(self.J("stack", jid, "up")["stack"], "FAILED")
+        self.assertTrue((rd / "evidence/down.txt").exists())
+        # a placeholder naming a repo the job lacks is refused, not run with a hole in it
+        cfg["verify_stack"]["up"] = "echo {worktree:api}"
+        cfg_path.write_text(json.dumps(cfg))
+        self.assertNotEqual(self.F("stack", jid, "up", check=False).returncode, 0)
+        # ...unless it asks for the fallback, which resolves to the repo's main checkout
+        cfg["verify_stack"]["up"] = "echo {worktree:proj?} > {evidence}/fb.txt"
+        cfg_path.write_text(json.dumps(cfg))
+        self.assertEqual(self.J("stack", jid, "up")["stack"], "UP")
+        self.assertEqual((rd / "evidence/fb.txt").read_text().strip(), str(wt))
+        cfg["repos"].append({"name": "other", "path": ".", "base": "main"})
+        cfg["verify_stack"]["up"] = "echo {worktree:other?} > {evidence}/fb2.txt"
+        cfg_path.write_text(json.dumps(cfg))
+        self.assertEqual(self.J("stack", jid, "up")["stack"], "UP")
+        self.assertEqual((rd / "evidence/fb2.txt").read_text().strip(), str(self.repo))
+
     def test_merge_when_base_not_checked_out(self):
         jid, wt = self._passing_job()
         sh("git checkout -qb elsewhere", self.repo)
