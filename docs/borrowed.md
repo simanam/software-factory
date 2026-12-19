@@ -23,5 +23,15 @@
 | Guard hooks: no push, no secret reads, no deletes outside the work area | super-board hooks | `guard.py`, scoped per agent |
 | Approval brief with merge danger (one-way or two-way door, blast radius) | mattpocock `pr` | `factory-approver` |
 
+## Vendored, not just borrowed (v1.1)
+
+The rows above are ideas restated in the factory's own files. Since v1.1 the source skills also ship
+**verbatim** in `kit/factory/skills/`, and each agent reads them (`kit/factory/playbooks.md`), so the
+factory follows the upstream text and gets upstream fixes through `vendor.py sync`. Not vendored, and
+why: pstack `interrogate` and `figure-it-out` (depend on pstack's `arena` and `poteto-mode`, which
+assume Cursor's multi-model runner); ponytail `audit`/`gain`/`help`/`task-to-pr` (whole-repo or
+interactive, not a pipeline stage); mattpocock `grilling` (needs a human in the loop, which the spec
+writer's QUESTIONS status replaces).
+
 Deliberately left out: GitHub Projects as the state store, multi-host adapters, model-tier ladders,
 cross-vendor judging, automatic skill calibration. Each is a later module, not a starting need.

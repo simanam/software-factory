@@ -41,6 +41,8 @@ updates the kit's own files and never touches the project's config, policy, cont
 | Deterministic tool | `factory/bin/factory.py`: board, worktrees, verify, verdicts, merge, intake dedupe | the kit |
 | Guard hook | `factory/bin/guard.py`: each agent writes only its own file; no push, no secrets | the kit |
 | Review protocol | `factory/reviewing.md`: shared by every reviewer | the kit |
+| Upstream skills | `factory/skills/`: Matt Pocock's, pstack's, ponytail's and Anthropic's skills, vendored verbatim and pinned (`vendor/`) | upstream, via `vendor.py sync` |
+| Playbooks | `factory/playbooks.md`: which upstream skills each agent works from, and how the factory adapts them | the kit |
 | Sources | `factory/sources/*.md`: one file per intake source | the kit, plus your own |
 | Dashboard | `factory/dashboard.html`: polls `board.json` | the kit |
 | Config | `factory/config.json`: repos, checks, reviewers, limits, deny patterns | the project |
@@ -54,6 +56,7 @@ updates the kit's own files and never touches the project's config, policy, cont
 - **A new reviewer** (performance, accessibility, copy): add `.claude/agents/factory-review-<role>.md` following an existing reviewer, plus one line in `config.json` `reviewers`. Give it `when` globs to run only on matching changes. The dashboard picks it up.
 - **More checks**: add to a repo's `checks` in `config.json`, with `when` globs so they run only when their files change.
 - **Several repos in one job** (a web app and its API): list both in `repos`; the spec names which it touches, and each gets its own worktree and branch.
+- **A new upstream skill**: add it to `vendor/manifest.json`, `python3 vendor/vendor.py sync`, and give it a line in `factory/playbooks.md`.
 - **Change the loop**: edit the diagram and **The pipeline** in `SKILL.md`. Every stage writes a file and every verdict is a first line, so stages can be added without touching the tool.
 
 ## Safety rails
@@ -64,9 +67,15 @@ updates the kit's own files and never touches the project's config, policy, cont
 - **Brakes**: two review rounds and two verify retries, then a human. Intake files tickets but never starts work.
 - **Raw intake and job records are gitignored**: they can hold customer data.
 
-## Where the ideas came from
+## Built on upstream skills
 
-See `docs/borrowed.md`.
+The agents do not reinvent TDD, debugging, spec writing or review. Each one reads the upstream
+skills its role is built on (`factory/playbooks.md`), vendored verbatim with their licenses:
+Matt Pocock's `tdd`, `diagnosing-bugs`, `code-review`, `to-spec` and `codebase-design`; pstack's
+verification skills and principles; ponytail and `ponytail-review`; and Anthropic's security-review
+prompt (via super-board). `/factory setup` uses pstack's `create-verification-skill` to give the
+project a `verify-<app>` skill, so reviewers drive the real app. How to update or add one:
+`vendor/README.md`. Which idea came from where: `docs/borrowed.md`.
 
 ## Tests
 

@@ -70,6 +70,7 @@ The reviewer list is not fixed: it is `reviewers` in `factory/config.json`. Addi
 7. **Never push. Never deploy.** Merging is local (`F merge`). Pushing is the human's act. Never run anything `factory/policy.md` reserves for a human.
 8. **Brakes.** At most `max_review_rounds` review rounds (config, default 2) and `max_verify_retries` verify retries per round before needs-human. One job at a time unless the human asks for more.
 9. **Never block on the human mid-run.** When a human decision is needed, write it down, set the stage to `needs-human` with a one-line `note`, and end the run. The human's next command starts a new run.
+10. **Built on upstream skills.** Each agent works from vendored skills (Matt Pocock's, pstack's, ponytail's, Anthropic's security review) listed in `factory/playbooks.md` and stored under `factory/skills/`. To change how a role works, edit its agent file or the playbook overlay, never the vendored copies; `vendor.py check` in the kit repo fails on an edited copy.
 
 ## Commands
 
@@ -141,7 +142,7 @@ Fit the factory to this repo. Read `.claude/skills/factory/setup.md` and follow 
 - `APPROVE` and `merge_on_approve` is true: **Merge**.
 - `APPROVE` and `merge_on_approve` is false, or `ESCALATE`: `F set <id> stage=needs-human note="<the decision's first Brief line>"`, show the human the Brief and "Why a human" sections, and end the run.
 
-**Merge.** `F merge <id>`. On success, append the decision's `## Lessons` lines (if any) as dated bullets to `factory/learnings.md`, and tell the human what merged where and that nothing was pushed. On an exit code:
+**Merge.** `F merge <id>`. On success, append the decision's `## Lessons` lines (if any) as dated bullets to `factory/learnings.md`, and tell the human what merged where and that nothing was pushed. If the diff changed a journey a `.claude/skills/verify-*/features/` file describes, add a backlog chore to refresh it with `factory/skills/pstack/maintain-verification-skill/SKILL.md`. On an exit code:
 - `2` (base moved): resume the builder: "The base branch moved. Merge <base> into your branch, resolve, commit." Then go to step 4.2: verify again, then merge. Reviews stand unless the merge needed conflict resolution, in which case open a new round.
 - `6` (head moved after verify): `F verify <id>` again, then merge.
 - `5` (conflict) or `8` (base checkout dirty): needs-human with the reason printed.

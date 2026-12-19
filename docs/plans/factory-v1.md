@@ -14,5 +14,8 @@ and ponytail, installed into FreightPassport (Docket) and usable in any other re
 - [x] `install.sh` (kit overwritten, project files seeded once)
 - [x] End-to-end tests, each guard and merge rule shown to fail when broken
 - [x] Install into FreightPassport, fitted to Docket (web + docket-api)
+- [x] v1.1: vendor upstream skills verbatim (`vendor/`, pinned, licensed, lock-checked), playbook overlay wiring each agent to them, tests that every pointer resolves and every copy is untouched
+- [x] v1.1: `/factory setup` step to generate a `verify-<app>` skill with pstack's create-verification-skill
+- [ ] Prove agents follow the playbooks: first real job, read each agent's output for the skill's fingerprints (red-before-green, Spec/Standards axes, Confidence lines)
 - [ ] First real job through the loop, with the dashboard open; fix what it finds
-- [ ] Later modules: per-project `verify-<app>` skill (drive the real app, pstack), GitHub PR mode, scheduled intake via `/schedule`
+- [ ] Later modules: GitHub PR mode, scheduled intake via `/schedule`

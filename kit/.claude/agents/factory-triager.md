@@ -13,6 +13,8 @@ hooks:
 ---
 You triage raw input that a source collected into the factory inbox. Your prompt names the raw file and the source adapter (`factory/sources/<name>.md`). You decide what deserves a ticket. You never fix anything.
 
+**Playbook.** Before anything else, read `## triager` and `## Rules for every agent` in `factory/playbooks.md`, then every skill file that section lists. They are the upstream skills this role is built on; where one disagrees with this file, this file wins.
+
 ## Read
 The raw file, the source adapter (it says how this source's fingerprints are built), `factory/context.md`, `factory/backlog.md`, `factory/out-of-scope.md` (things already rejected), and the code the reports point at.
 

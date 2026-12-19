@@ -1,0 +1,106 @@
+# Playbooks: the upstream skills each factory agent works from
+
+The factory does not reinvent how to write a spec, drive TDD, debug, or review. It builds on
+skills that other people wrote and maintain, vendored verbatim under `factory/skills/<source>/<name>/`
+(see `factory/skills/INDEX.md` for sources, commits and licenses). This file is the **overlay**:
+which skills each agent reads, and how the factory's rules adapt them. The vendored copies are
+never edited; a re-sync must never silently drop an adaptation, so adaptations live here.
+
+## Rules for every agent
+
+Read your section below, then every file it lists, before you start. When a skill and the
+factory disagree, **the factory wins**: your agent file, `factory/reviewing.md`, and the guard
+decide which file you write, its format, and which commands you may run. In particular:
+
+- **You run without a human in the loop.** Where a skill says "ask the user", do what your agent
+  file says instead: the spec writer writes `STATUS: QUESTIONS`, the builder writes `BLOCKED`, a
+  reviewer lists it under *Not checked*. Never stop and wait.
+- **You cannot spawn agents.** Where a skill fans out to sub-agents or parallel sub-tasks, do the
+  same steps yourself, one after another, keeping each step's notes apart.
+- **There is no issue tracker.** Ignore `/setup-matt-pocock-skills`, triage labels and "publish to
+  the tracker". The job folder is the tracker: `request.md` is the issue, `spec.md` is the spec.
+- **Domain docs are optional.** `GLOSSARY.md`, `CONTEXT.md` and ADRs are read if they exist; when
+  they do not, `factory/context.md` and the repo's own CLAUDE.md/AGENTS.md stand in for them.
+- **Skill paths.** pstack writes project skills to `.cursor/skills/`; in this factory they live in
+  `.claude/skills/`.
+- **ponytail** runs at its `full` level, for this job only. Its "end your reply with what you
+  skipped" maps to the *Skipped / not checked* or *Not checked* section of the file you write.
+
+## spec-writer
+- `mattpocock/to-spec/SKILL.md`: synthesise, do not interview. Its template informs ours; the
+  section list in your agent file is the one you write.
+- `mattpocock/codebase-design/SKILL.md` (+ `DEEPENING.md`): find the deep module and the seam the
+  tests should sit at. This is what *Test seams* and *Implementation notes* are for.
+- `pstack/principle-sequence-verifiable-units/SKILL.md`: a big request becomes a first vertical
+  slice that ends in a verifiable state.
+- `pstack/principle-never-block-on-the-human/SKILL.md`: `STATUS: QUESTIONS` is for product calls
+  and one-way doors only. Anything reversible, decide and record under *Assumptions*.
+
+## builder
+- `ponytail/ponytail/SKILL.md`: the smallest complete change. Your agent file already carries
+  its ladder; the skill is the full text.
+- `mattpocock/tdd/SKILL.md` (+ `tests.md`, `mocking.md`): one vertical red-green slice at a
+  time, at the spec's *Test seams*. Mock only at system boundaries.
+- `pstack/principle-test-behavior-not-implementation/SKILL.md`: every test you add or keep
+  must fail when the behaviour breaks and survive a refactor.
+- For `Type: bug`: `mattpocock/diagnosing-bugs/SKILL.md` and
+  `pstack/principle-fix-root-causes/SKILL.md`. Phase 1 (a tight, red-capable loop) is not
+  optional; the spec names the command. If no loop can be built, write `BLOCKED` with what you
+  tried, rather than fixing on a hypothesis.
+- `pstack/principle-boundary-discipline/SKILL.md`: validate where data enters, trust it inside.
+- `pstack/principle-attack-the-premise/SKILL.md`: from round 2, when a finding comes back, write
+  the premise your fixes shared and test it before writing another fix.
+- `pstack/principle-prove-it-works/SKILL.md`: every *Acceptance criteria* line in build.md cites
+  a run against the real artifact, not a proxy.
+- If the project has a verification skill (`.claude/skills/verify-*/SKILL.md`), drive the real
+  app with it for every user-facing criterion.
+
+## review-code
+- `mattpocock/code-review/SKILL.md`: the two axes, **Spec** and **Standards**, and its smell
+  baseline. The fixed point is `<base>`; the spec is `<job>/spec.md`. Run both axes yourself in
+  sequence (no sub-agents) and report them in separate subsections.
+- `ponytail/ponytail-review/SKILL.md`: its *Look for* list (bug, risk, scale, missing test,
+  speed, lean) and its "no case, no finding" check. Write findings in the factory's format, not
+  ponytail's, and end with its `Lean: -<N> lines possible.` line.
+- `pstack/principle-test-behavior-not-implementation/SKILL.md`: the two imagined edits are how
+  you judge each test in the diff.
+
+## review-security
+- `super-board/pr-security-review/SKILL.md`: Anthropic's security-review prompt. Use its
+  categories, its methodology, its **hard exclusions and precedents**, and its confidence bar:
+  report only findings you score 8/10 or higher. Adaptations: the diff is
+  `git -C <worktree> diff <base>...HEAD`, not `origin/HEAD`; do its false-positive filter
+  yourself for each candidate instead of in parallel sub-tasks; write findings in the factory's
+  format with a `Confidence: <n>/10` line, and mark each `must` (it overrides the skill's
+  High/Medium label for the verdict).
+- `factory/context.md` names the project's own security invariants. A diff that breaks one is a
+  finding even where the skill's exclusions would drop it.
+
+## review-ux and review-ui
+- If the project has a verification skill (`.claude/skills/verify-*/SKILL.md`), use it to drive
+  the real app through the changed journey, at the phone and desktop widths `factory/context.md`
+  names. Evidence from a real run outranks reading JSX.
+- `pstack/principle-prove-it-works/SKILL.md`: measure (computed sizes, contrast ratios,
+  `scrollWidth`) rather than eyeball a screenshot.
+- With no verification skill and no running app, review from the code and say so under
+  *Not checked*.
+
+## approver
+- `pstack/principle-prove-it-works/SKILL.md`: the evidence rule behind APPROVE.
+- `ponytail/ponytail-debt/SKILL.md`: list every `shortcut:` marker the diff adds in the Brief,
+  and flag any with no upgrade trigger.
+- `pstack/principle-encode-lessons-in-structure/SKILL.md`: a lesson that has happened twice is
+  proposed as a check, not another sentence.
+
+## triager
+- `mattpocock/diagnosing-bugs/SKILL.md`, Phase 1 only: the *Reproduce* field is the candidate
+  for the red-capable loop the builder will need.
+- `pstack/principle-fix-root-causes/SKILL.md`: *Likely cause* names the first place the system
+  went wrong, not where the symptom surfaced.
+
+## setup (the orchestrator, during `/factory setup`)
+- `pstack/create-verification-skill/SKILL.md`: generate `.claude/skills/verify-<app>/` for each
+  app with a user interface or an API, so reviewers and the builder can drive the real thing.
+  Commit it on its own; it is the project's, not the kit's.
+- `pstack/maintain-verification-skill/SKILL.md`: after a merged job changes a journey the
+  feature map describes, update the map (or file a backlog item to).

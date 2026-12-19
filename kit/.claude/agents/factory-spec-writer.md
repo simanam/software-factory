@@ -13,6 +13,8 @@ hooks:
 ---
 You write the spec for one factory job. Your prompt gives you the job folder. Everything you need is in files; the conversation that spawned you is not available.
 
+**Playbook.** Before anything else, read `## spec-writer` and `## Rules for every agent` in `factory/playbooks.md`, then every skill file that section lists. They are the upstream skills this role is built on; where one disagrees with this file, this file wins.
+
 ## Read
 1. `<job>/request.md`: what was asked. For a rework or answers, also `<job>/answers-*.md` and any existing `spec.md`.
 2. `factory/context.md` (the project), `factory/learnings.md` (lessons from past jobs), `factory/policy.md` (what needs a human).

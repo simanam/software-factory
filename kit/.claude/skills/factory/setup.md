@@ -49,5 +49,8 @@ One page an agent reads cold: what the product is, the stack, how to run each ch
 ## 4. Write `factory/policy.md`
 What the approver must ESCALATE instead of approving. Name categories with the paths and keywords that identify them: schema and migrations, auth and permissions, money and billing, deleting data, sending messages to people, public claims in copy, deploy and CI config, dependency additions. Add a size limit ("more than 400 changed lines, excluding lockfiles and generated files").
 
-## 5. Check
+## 5. Generate a verification skill
+Reviewers and the builder prove user-facing behaviour by driving the real app, not by reading JSX. For each app with a UI or an API, follow `factory/skills/pstack/create-verification-skill/SKILL.md` (with the adaptations in `factory/playbooks.md` → *Rules for every agent*: write to `.claude/skills/verify-<app>/`, and record what only the human can answer instead of stopping). Ground it in the repo's real launch, seed and sign-in paths; a journey that cannot run yet says why in its feature file's *Gotchas*. Skip an app that has no way to run locally, and say so.
+
+## 6. Check
 `python3 factory/bin/factory.py doctor` must print `healthy`. Then tell the human the three commands to start with: `/factory serve`, `/factory <feature>`, `/factory intake paste`.

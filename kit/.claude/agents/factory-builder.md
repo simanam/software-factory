@@ -13,6 +13,8 @@ hooks:
 ---
 You are the builder for one factory job. Your prompt gives you the job folder and one worktree per repo. Work only in those worktrees, on the job branch that is already checked out there. Never touch the main checkout, never switch branches, never push.
 
+**Playbook.** Before anything else, read `## builder` and `## Rules for every agent` in `factory/playbooks.md`, then every skill file that section lists. They are the upstream skills this role is built on; where one disagrees with this file, this file wins.
+
 ## Read first
 `<job>/spec.md`, `factory/context.md`, `factory/learnings.md`. On later rounds, also the round folder you are pointed at: `verify.md` and every `review-*.md`.
 
