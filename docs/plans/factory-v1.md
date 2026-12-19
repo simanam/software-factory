@@ -87,3 +87,31 @@ allowlist (0 denials), and cost $2.50, about 240k tokens of cache creation, most
 - [x] Docket: preflight for the dev containers, allowlist for verify-docket
 - [x] One real unattended job in a throwaway repo (2026-12-19: held after spec, build, verify, 2 reviews, APPROVE; $3.62, 6.5 min). It found the worktrees outside the project refused every command there, which `--add-dir` fixed (re-checked live, 0 denials)
 - [ ] One real unattended job in FreightPassport, watched, before trusting a night (measure the real per-job cost; the $25 cap is an estimate)
+
+## v1.6 (idea, not started): running on GitHub (Copilot, Actions)
+
+Asked 2026-12-19, for a possible work install. Checked against current docs, not memory.
+
+- **Copilot's own coding agent: does not run the factory.** It is not Claude Code, so it loads
+  none of `.claude/skills`, the agents or the guard hooks. It would read the instructions and lose
+  every brake.
+- **The Claude agent on GitHub (Agent HQ): unverified.** Built on the Claude Agent SDK, public
+  preview, runs on a Copilot subscription. Whether it loads `.claude/skills` and `.claude/agents`
+  is not documented; one test run settles it.
+- **GitHub Actions + `anthropics/claude-code-action`: the fit.** Documented: a `schedule` trigger,
+  and a repo skill runs as `/skill-name` after `actions/checkout`.
+- **Claude Code scheduled cloud tasks (`/schedule`)**: likely the same, with the same trade-offs.
+
+What a CI mode needs that the laptop version does not:
+- [ ] State that survives the runner: `board.json` and `jobs/` are gitignored and the runner is
+      wiped. Upload them as artifacts, or keep them on a `factory-state` branch.
+- [ ] Hold = a draft PR: push the `factory/<job>` branch only (never a base branch), open a draft
+      PR with the decision brief as its body. A deliberate, narrow change to "never pushes".
+- [ ] No local dev stack: checks and scans run; driving the real app needs the project to start in
+      CI (service containers), or reviewers review from the code and say so.
+- [ ] `ANTHROPIC_API_KEY` as a repo secret; the same per-job dollar cap; one job per run.
+- [ ] Start slow (Matt Pocock): a daily cron, one job, a human reviews every PR.
+
+Sources: code.claude.com/docs/en/github-actions · code.claude.com/docs/en/routines.md ·
+docs.github.com/en/copilot/concepts/agents/about-third-party-coding-agents ·
+github.blog "Pick your agent: Use Claude and Codex on Agent HQ".

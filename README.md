@@ -60,6 +60,10 @@ a failure-mode table, capacity now and at 10x with the first thing that breaks, 
 duplicates, security boundaries, operations (deploy, migrations, backup and restore, monitoring,
 cost), decisions marked one-way or two-way door, and questions for you.
 
+**On GitHub.** Not built yet. Copilot's own coding agent cannot run the factory (it is not
+Claude Code); GitHub Actions with Anthropic's Claude Code action can. What a CI mode needs is in
+`docs/plans/factory-v1.md` §v1.6.
+
 ## Install into a project
 
 ```bash
