@@ -14,5 +14,13 @@
     { "role": "ui", "agent": "factory-review-ui" },
     { "role": "code", "agent": "factory-review-code" }
   ],
+  "security": {
+    "scanners": ["secrets", "deps", "code"],
+    "missing": "fail",
+    "semgrep_config": ["p/default"],
+    "semgrep_fail_on": ["ERROR", "WARNING"],
+    "deps_fail_cvss": 7.0,
+    "timeout_s": 600
+  },
   "guard": { "deny_patterns": [] }
 }

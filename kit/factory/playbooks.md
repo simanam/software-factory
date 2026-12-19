@@ -54,6 +54,11 @@ decide which file you write, its format, and which commands you may run. In part
   a run against the real artifact, not a proxy.
 - If the project has a verification skill (`.claude/skills/verify-*/SKILL.md`), drive the real
   app with it for every user-facing criterion.
+- Before replying, run the security scans on your branch:
+  `python3 factory/bin/secscan.py --repo <worktree> --base <base> --config factory/config.json`.
+  Verify runs the same scans and a FAIL sends the round back. Fix a finding at its cause. A
+  suppression (`nosemgrep`, `gitleaks:allow`, an ignore-file entry) is a last resort; each one
+  needs a line in build.md saying why the finding is wrong, and the security reviewer judges it.
 
 ## review-code
 - `mattpocock/code-review/SKILL.md`: the two axes, **Spec** and **Standards**, and its smell
@@ -73,6 +78,12 @@ decide which file you write, its format, and which commands you may run. In part
   yourself for each candidate instead of in parallel sub-tasks; write findings in the factory's
   format with a `Confidence: <n>/10` line, and mark each `must` (it overrides the skill's
   High/Medium label for the verdict).
+- **Scans first.** `verify.md` has a `### security` section per repo: secrets (gitleaks over
+  every commit in the change), new dependency advisories (osv-scanner), and new code findings
+  (semgrep). It is evidence; quote it. Every line under *Suppressions this change adds* is
+  yours to judge: a suppression with no convincing reason in build.md is a `must`. Notes
+  (lower-severity findings, files semgrep could not parse) are leads, not passes: a file the
+  scanner could not read is a file you must read.
 - **Run before you read, when you can.** If `<round>/stack.md` says `STACK: UP` and the project's verification skill has a security probe (route exposure, cross-tenant reads), run it and quote its result. A probe failure is a `must` with the probe's output as proof. Runtime evidence outranks a reading of the diff; the reading covers what no probe exercises.
 - `factory/context.md` names the project's own security invariants. A diff that breaks one is a
   finding even where the skill's exclusions would drop it.

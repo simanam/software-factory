@@ -28,7 +28,7 @@ copy() { # src dst
 }
 
 say "Kit files -> $TARGET"
-( cd "$KIT_HOME/kit" && find . -type f ! -name '.DS_Store' ) | while read -r f; do
+( cd "$KIT_HOME/kit" && find . -type f ! -name '.DS_Store' ! -name '*.pyc' ! -path '*/__pycache__/*' ) | while read -r f; do
   copy "$KIT_HOME/kit/$f" "$TARGET/${f#./}"
 done
 

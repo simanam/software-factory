@@ -42,6 +42,7 @@ Run once after install, and again whenever the repo's tooling changes. Facts com
 - `checks[].when`: globs over changed paths; omit to always run. `setup` runs once per worktree.
 - `link_files`: files to symlink from the main checkout into each worktree (for example a dev-only `.env` the tests read). The guard still stops agents from reading them.
 - `reviewers[].when`: a reviewer whose globs match no changed file is skipped with an automatic PASS.
+- `security`: the deterministic scans verify runs on every repo with changes, scoped to what the change introduces: `{"scanners": ["secrets", "deps", "code"], "missing": "fail", "semgrep_config": ["p/default"], "semgrep_fail_on": ["ERROR", "WARNING"], "deps_fail_cvss": 7.0}`. Install the tools (`brew install gitleaks osv-scanner semgrep`) and confirm with `factory.py doctor`. A missing tool fails verify, so a scan that did not run never reads as a clean one. A repo opts out with `"security": false`. Network: osv-scanner sends package names and versions to osv.dev; semgrep fetches registry rules, and code never leaves the machine.
 - `verify_stack` (optional, add it after step 5): `{"up": "<start the app from {worktree:<repo>}, evidence to {evidence}>", "down": "<stop it>", "when": ["<globs that need a running app>"], "timeout_s": 600}`. The orchestrator runs `up` once per review round and `down` after it, so parallel reviewers share one running app. `up` must exit 0 only when the app is usable, and must not leave processes attached to its stdout.
 
 ## 3. Write `factory/context.md`

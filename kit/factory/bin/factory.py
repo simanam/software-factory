@@ -324,6 +324,16 @@ def cmd_verify(a):
             ok = ok and code == 0
             lines.append(f"### `{c['name']}`: {'PASS' if code == 0 else 'FAIL'} (exit {code})\n\n$ {c['run']}\n")
             lines.append("```\n" + "\n".join(text.splitlines()[-60:]) + "\n```\n")
+        sec = cfg.get("security")
+        if sec and repo.get("security", True) is not False:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            import secscan
+            try:
+                sok, md, _ = secscan.scan_repo(wt, r["base"], sec, round_dir(j) / "security" / name)
+            except Exception as e:   # a scan that crashed is not a scan that passed
+                sok, md = False, f"### security: FAIL\n\nsecscan crashed: {e}\n"
+            ok = ok and sok
+            lines.append(md)
         r["verified_sha"] = head if ok else None
     verdict = "PASS" if ok else "FAIL"
     body = f"VERIFY: {verdict}\n\nRound {j['round']}, attempt {j['verify_attempts']}, {now()}\n\n" + "\n".join(lines)
@@ -687,6 +697,17 @@ def cmd_doctor(a):
         say("OK" if vs.get("up") and vs.get("down") else "FAIL", "verify_stack has up and down" if vs.get("up") and vs.get("down") else "verify_stack needs both up and down")
     else:
         say("INFO", "no verify_stack: reviewers review from the code, never the running app")
+    sec = cfg.get("security")
+    if sec:
+        import shutil
+        tools = {"secrets": "gitleaks", "deps": "osv-scanner", "code": "semgrep"}
+        level = "WARN" if sec.get("missing") == "warn" else "FAIL"
+        for s in sec.get("scanners", list(tools)):
+            t = tools.get(s)
+            say("OK" if t and shutil.which(t) else level, f"security scanner {s}: {t or 'unknown scanner'}"
+                + ("" if t and shutil.which(t) else " (not installed; verify will fail)"))
+    else:
+        say("INFO", "no security block: verify runs no secret, dependency or code scans")
     for f in ["context.md", "policy.md", "learnings.md", "backlog.md"]:
         say("OK" if (FACTORY / f).exists() else "WARN", f"factory/{f}")
     print("\nhealthy" if ok else "\nNOT healthy")

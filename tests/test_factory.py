@@ -37,6 +37,7 @@ class FactoryTest(unittest.TestCase):
         cfg["repos"][0]["checks"] = [{"name": "has-ok", "when": ["**"], "run": "test -f ok.txt"}]
         cfg["reviewers"][1]["when"] = ["ui/**"]   # ux only reviews ui/ changes
         cfg["guard"]["deny_patterns"] = ["railway up"]
+        cfg.pop("security", None)   # scans have their own tests (test_secscan.py)
         (self.repo / "factory/config.json").write_text(json.dumps(cfg))
         sh("git add -A && git commit -qm 'install factory'", self.repo)
 
@@ -177,6 +178,26 @@ class FactoryTest(unittest.TestCase):
         cfg_path.write_text(json.dumps(cfg))
         self.assertEqual(self.J("stack", jid, "up")["stack"], "UP")
         self.assertEqual((rd / "evidence/fb2.txt").read_text().strip(), str(self.repo))
+
+    @unittest.skipUnless(shutil.which("gitleaks"), "gitleaks not installed")
+    def test_verify_runs_security_scans_and_a_leak_blocks_the_pin(self):
+        cfg = json.loads((self.repo / "factory/config.json").read_text())
+        cfg["security"] = {"scanners": ["secrets"]}
+        (self.repo / "factory/config.json").write_text(json.dumps(cfg))
+        self.assertIn("security scanner secrets: gitleaks", self.F("doctor").stdout)
+        jid, wt = self.start_job()
+        self.J("plan-round", jid)
+        (wt / "ok.txt").write_text('const k = "AKIAZ7XQ3MPLK4RTWVBN";\n')
+        sh("git add -A && git commit -qm leak", wt)
+        self.assertEqual(self.J("verify", jid)["verify"], "FAIL")      # the check passes; the scan does not
+        body = (self.repo / f"factory/jobs/{jid}/round-1/verify.md").read_text()
+        self.assertIn("### security: FAIL", body)
+        self.assertIn("aws-access-token", body)
+        self.assertNotIn("AKIAZ7XQ3MPLK4RTWVBN", body)
+        self.assertIsNone(self.board_job(jid)["repos"]["proj"]["verified_sha"])
+        cfg["repos"][0]["security"] = False                             # a repo can opt out
+        (self.repo / "factory/config.json").write_text(json.dumps(cfg))
+        self.assertEqual(self.J("verify", jid)["verify"], "PASS")
 
     def test_merge_when_base_not_checked_out(self):
         jid, wt = self._passing_job()
