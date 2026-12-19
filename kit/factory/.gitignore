@@ -1,0 +1,4 @@
+# Job records and raw intake are local working state. Raw intake can hold customer data.
+board.json
+jobs/
+inbox/

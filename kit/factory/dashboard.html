@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Factory</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #f6f6f3; --panel: #ffffff; --ink: #1c1c1a; --muted: #6b6b66; --line: #e4e3de;
+    --pass: #1f7a4d; --pass-bg: #e3f2ea; --changes: #a35a00; --changes-bg: #fbeedb;
+    --pending: #b9b8b2; --human: #b42318; --human-bg: #fdecea; --accent: #2b59c3;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; color: var(--ink); background: var(--bg); }
+  header { display: flex; align-items: baseline; gap: 16px; padding: 16px 24px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font-size: 16px; margin: 0; font-weight: 650; }
+  header .meta { color: var(--muted); font-size: 12px; }
+  header .live { margin-left: auto; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pass); display: inline-block; }
+  .dot.off { background: var(--human); }
+  .legend { display: flex; gap: 14px; padding: 10px 24px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  main { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(180px, 1fr); gap: 12px; padding: 12px 24px 24px; overflow-x: auto; min-height: calc(100vh - 110px); }
+  .col { background: #efeee9; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 10px; min-width: 180px; }
+  .col h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 2px 4px 0; display: flex; justify-content: space-between; }
+  .col.human { background: var(--human-bg); }
+  .col.human h2 { color: var(--human); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; cursor: pointer; transition: box-shadow .15s; }
+  .card:hover, .card:focus-visible { box-shadow: 0 2px 10px rgba(0,0,0,.08); outline: none; }
+  .card.human { border-left: 4px solid var(--human); }
+  .card .id { font: 11px ui-monospace, Menlo, monospace; color: var(--muted); display: flex; justify-content: space-between; }
+  .card .title { font-weight: 600; margin: 2px 0 6px; }
+  .tag { font-size: 10px; padding: 1px 6px; border-radius: 9px; background: #eceae4; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .tag.bug { background: var(--human-bg); color: var(--human); }
+  .round { display: flex; align-items: center; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
+  .round .n { font: 11px ui-monospace, Menlo, monospace; color: var(--muted); width: 22px; }
+  .chip { font: 600 10px ui-monospace, Menlo, monospace; min-width: 22px; height: 20px; padding: 0 5px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--pending); color: var(--muted); background: transparent; }
+  .chip.PASS { background: var(--pass-bg); border-color: var(--pass); color: var(--pass); }
+  .chip.CHANGES { background: var(--changes-bg); border-color: var(--changes); color: var(--changes); }
+  .chip.FAIL, .chip.invalid { background: var(--human-bg); border-color: var(--human); color: var(--human); }
+  .chip.pending { border-style: dashed; animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .45; } }
+  .note { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .card.human .note { color: var(--human); }
+  .empty { color: var(--muted); font-size: 12px; text-align: center; padding: 12px 0; }
+  aside { position: fixed; inset: 0 0 0 auto; width: min(760px, 100vw); background: var(--panel); border-left: 1px solid var(--line); box-shadow: -8px 0 30px rgba(0,0,0,.08); transform: translateX(100%); transition: transform .2s; display: flex; flex-direction: column; }
+  aside.open { transform: none; }
+  aside .top { padding: 16px 20px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: flex-start; }
+  aside .top h3 { margin: 0; font-size: 16px; }
+  aside .top .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  aside .close { margin-left: auto; border: 1px solid var(--line); background: none; border-radius: 6px; width: 32px; height: 32px; cursor: pointer; font-size: 16px; }
+  .files { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 20px; border-bottom: 1px solid var(--line); }
+  .files button { font: 12px ui-monospace, Menlo, monospace; border: 1px solid var(--line); background: #fafaf8; border-radius: 6px; padding: 4px 8px; cursor: pointer; }
+  .files button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .doc { padding: 16px 24px 40px; overflow: auto; flex: 1; }
+  .doc h1, .doc h2, .doc h3 { margin: 1.1em 0 .4em; line-height: 1.25; }
+  .doc h1 { font-size: 20px; } .doc h2 { font-size: 16px; } .doc h3 { font-size: 14px; }
+  .doc pre { background: #f3f2ee; padding: 10px 12px; border-radius: 6px; overflow: auto; font-size: 12px; }
+  .doc code { font: 12px ui-monospace, Menlo, monospace; background: #f3f2ee; padding: 1px 4px; border-radius: 4px; }
+  .doc pre code { background: none; padding: 0; }
+  .doc table { border-collapse: collapse; font-size: 12px; width: 100%; }
+  .doc td, .doc th { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+  .verdict { display: inline-block; font-weight: 700; padding: 2px 8px; border-radius: 6px; }
+  .verdict.PASS, .verdict.APPROVE, .verdict.READY { background: var(--pass-bg); color: var(--pass); }
+  .verdict.CHANGES, .verdict.QUESTIONS { background: var(--changes-bg); color: var(--changes); }
+  .verdict.ESCALATE, .verdict.FAIL { background: var(--human-bg); color: var(--human); }
+  .hint { color: var(--muted); font-size: 12px; padding: 24px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="project">Factory</h1>
+  <span class="meta" id="counts"></span>
+  <span class="live"><span class="dot" id="dot"></span><span id="updated">connecting…</span></span>
+</header>
+<div class="legend" id="legend"></div>
+<main id="board"></main>
+<aside id="drawer" aria-hidden="true">
+  <div class="top">
+    <div><h3 id="d-title"></h3><div class="sub" id="d-sub"></div></div>
+    <button class="close" id="d-close" aria-label="Close">×</button>
+  </div>
+  <div class="files" id="d-files"></div>
+  <div class="doc" id="d-doc"></div>
+</aside>
+<script>
+const COLUMNS = [
+  { title: "Needs you", stages: ["needs-human", "spec-questions"], human: true },
+  { title: "Spec", stages: ["spec"] },
+  { title: "Build", stages: ["build"] },
+  { title: "Verify", stages: ["verify"] },
+  { title: "Review", stages: ["review"] },
+  { title: "Approve", stages: ["approve"] },
+  { title: "Merged", stages: ["merged"] },
+];
+let state = null, openJob = null, openFile = null, lastBoard = "";
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const abbr = role => role.slice(0, 2).toUpperCase();
+
+function inline(s) {
+  return s.replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/\b(VERDICT|STATUS|VERIFY):\s*(PASS|CHANGES|READY|QUESTIONS|FAIL)\b/g, '$1: <span class="verdict $2">$2</span>')
+    .replace(/^(APPROVE|ESCALATE)$/, '<span class="verdict $1">$1</span>');
+}
+
+function md(text) {
+  const lines = esc(text).split("\n"), out = [];
+  let inCode = false, list = null;
+  const closeList = () => { if (list) { out.push(`</${list}>`); list = null; } };
+  for (const l of lines) {
+    if (l.startsWith("```")) { closeList(); out.push(inCode ? "</code></pre>" : "<pre><code>"); inCode = !inCode; continue; }
+    if (inCode) { out.push(l); continue; }
+    let m;
+    if ((m = l.match(/^(#{1,3})\s+(.*)/))) { closeList(); out.push(`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`); }
+    else if ((m = l.match(/^\s*[-*]\s+(.*)/))) { if (list !== "ul") { closeList(); out.push("<ul>"); list = "ul"; } out.push(`<li>${inline(m[1].replace(/^\[( |x|~)\]\s*/, (a, b) => b === "x" ? "☑ " : b === "~" ? "◐ " : "☐ "))}</li>`); }
+    else if ((m = l.match(/^\s*\d+\.\s+(.*)/))) { if (list !== "ol") { closeList(); out.push("<ol>"); list = "ol"; } out.push(`<li>${inline(m[1])}</li>`); }
+    else if (!l.trim()) { closeList(); }
+    else { closeList(); out.push(`<p>${inline(l)}</p>`); }
+  }
+  closeList();
+  if (inCode) out.push("</code></pre>");
+  return out.join("\n");
+}
+
+function tsv(text) {
+  const rows = text.trim().split("\n").map(r => r.split("\t"));
+  return `<table><thead><tr>${rows[0].map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>` +
+    rows.slice(1).reverse().map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("") + "</tbody></table>";
+}
+
+function card(job, reviewers, human) {
+  const rounds = (job.rounds || []).map(r => {
+    const chips = reviewers.map(role => {
+      const v = (r.reviews || {})[role] || "pending";
+      return `<span class="chip ${v}" title="${esc(role)}: ${esc(v)}">${abbr(role)}</span>`;
+    }).join("");
+    const ver = r.verify || "pending";
+    return `<div class="round"><span class="n">R${r.n}</span><span class="chip ${ver}" title="verify: ${esc(ver)}">✓</span>${chips}</div>`;
+  }).join("");
+  return `<div class="card ${human ? "human" : ""}" tabindex="0" data-id="${esc(job.id)}">
+    <div class="id"><span>${esc(job.id.split("-")[0])}</span><span class="tag ${esc(job.type)}">${esc(job.type)}</span></div>
+    <div class="title">${esc(job.title)}</div>
+    ${rounds}
+    ${job.note ? `<div class="note">${esc(job.note)}</div>` : ""}
+  </div>`;
+}
+
+function render() {
+  const b = state;
+  document.getElementById("project").textContent = `${b.project || "Factory"}: software factory`;
+  document.title = `Factory · ${b.project || ""}`;
+  const reviewers = b.reviewers || [];
+  const jobs = b.jobs || [];
+  const human = jobs.filter(j => ["needs-human", "spec-questions"].includes(j.stage)).length;
+  document.getElementById("counts").textContent = `${jobs.length} jobs · ${human} need you`;
+  document.getElementById("legend").innerHTML =
+    `<span><span class="chip">✓</span> verify</span>` +
+    reviewers.map(r => `<span><span class="chip">${abbr(r)}</span> ${esc(r)}</span>`).join("") +
+    `<span><span class="chip PASS">PA</span> pass</span><span><span class="chip CHANGES">CH</span> changes</span><span><span class="chip pending">··</span> waiting</span>`;
+  document.getElementById("board").innerHTML = COLUMNS.map(col => {
+    const list = jobs.filter(j => col.stages.includes(j.stage)).sort((a, b) => (b.updated || "").localeCompare(a.updated || ""));
+    return `<section class="col ${col.human ? "human" : ""}"><h2><span>${col.title}</span><span>${list.length}</span></h2>
+      ${list.map(j => card(j, reviewers, col.human)).join("") || '<div class="empty">—</div>'}</section>`;
+  }).join("");
+  document.querySelectorAll(".card").forEach(c => {
+    c.onclick = () => open(c.dataset.id);
+    c.onkeydown = e => { if (e.key === "Enter") open(c.dataset.id); };
+  });
+  if (openJob) drawFiles();
+}
+
+function defaultFile(job) {
+  const f = job.files || [];
+  const pref = ["decision.md", ...[...f].filter(x => /^round-\d+\//.test(x)).sort().reverse().filter(x => x.endsWith("verify.md")), "build.md", "spec.md", "request.md"];
+  return pref.find(p => f.includes(p)) || f[0];
+}
+
+function open(id) {
+  openJob = id; openFile = null;
+  document.getElementById("drawer").classList.add("open");
+  document.getElementById("drawer").setAttribute("aria-hidden", "false");
+  drawFiles(true);
+}
+
+function drawFiles(first) {
+  const job = (state.jobs || []).find(j => j.id === openJob);
+  if (!job) return;
+  document.getElementById("d-title").textContent = job.title;
+  document.getElementById("d-sub").textContent = `${job.id} · ${job.stage} · round ${job.round} · ${job.branch}`;
+  if (first || !openFile) openFile = defaultFile(job);
+  document.getElementById("d-files").innerHTML = (job.files || []).map(f =>
+    `<button class="${f === openFile ? "on" : ""}" data-f="${esc(f)}">${esc(f)}</button>`).join("");
+  document.querySelectorAll("#d-files button").forEach(btn => btn.onclick = () => { openFile = btn.dataset.f; drawFiles(); });
+  if (first) showFile(job);
+}
+
+async function showFile(job) {
+  const doc = document.getElementById("d-doc");
+  if (!openFile) { doc.innerHTML = '<p class="hint">No files yet.</p>'; return; }
+  try {
+    const r = await fetch(`jobs/${encodeURIComponent(job.id)}/${openFile.split("/").map(encodeURIComponent).join("/")}`, { cache: "no-store" });
+    const text = await r.text();
+    doc.innerHTML = openFile.endsWith(".tsv") ? tsv(text) : openFile.endsWith(".md") ? md(text) : `<pre>${esc(text)}</pre>`;
+  } catch (e) { doc.innerHTML = `<p class="hint">Could not load ${esc(openFile)}.</p>`; }
+}
+
+document.getElementById("d-files").addEventListener("click", () => {
+  const job = (state.jobs || []).find(j => j.id === openJob);
+  if (job) showFile(job);
+});
+document.getElementById("d-close").onclick = () => {
+  openJob = null;
+  document.getElementById("drawer").classList.remove("open");
+  document.getElementById("drawer").setAttribute("aria-hidden", "true");
+};
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.getElementById("d-close").click(); });
+
+async function poll() {
+  try {
+    const r = await fetch("board.json", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const text = await r.text();
+    document.getElementById("dot").className = "dot";
+    if (text !== lastBoard) {
+      lastBoard = text; state = JSON.parse(text); render();
+      const job = openJob && (state.jobs || []).find(j => j.id === openJob);
+      if (job) showFile(job);
+    }
+    document.getElementById("updated").textContent = `updated ${state.updated ? new Date(state.updated).toLocaleTimeString() : "—"}`;
+  } catch (e) {
+    document.getElementById("dot").className = "dot off";
+    document.getElementById("updated").innerHTML = lastBoard ? "connection lost" :
+      "no board.json yet: run <code>/factory serve</code> from the project, or create a job";
+    if (!state) { state = { jobs: [], reviewers: [] }; render(); }
+  }
+}
+poll();
+setInterval(poll, 2000);
+</script>
+</body>
+</html>

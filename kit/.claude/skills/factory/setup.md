@@ -1,0 +1,53 @@
+# /factory setup: fit the factory to this repo
+
+Run once after install, and again whenever the repo's tooling changes. Facts come from the repo, not from the human. Ask the human only what the repo cannot tell you, at the end, with a recommended answer for each.
+
+## 1. Inspect
+- Languages, frameworks and package managers: `package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, lockfiles, `Dockerfile`, CI files under `.github/workflows/`.
+- The commands that prove a change: typecheck, lint, unit tests, build. Prefer the repo's own aggregate (`npm run check`, `make check`). Note anything that needs secrets or a live service; it does not belong in `checks`.
+- Sub-projects in one repo (for example `web/` and `api/`): each gets its own check with `when` globs, so a change to one does not run the other's suite.
+- Sibling repos the project depends on (a separate API repo, a shared contract). Each becomes an entry in `repos`.
+- The repo's own rules: CLAUDE.md, AGENTS.md, CONTRIBUTING.md, design system docs, ADRs. Do not copy them; point at them.
+- What deploys, and how: a push to `main` that deploys is a reason to keep pushing a human act (it always is).
+
+## 2. Write `factory/config.json`
+```json
+{
+  "project": "<name>",
+  "worktree_root": "~/.factory-worktrees/<name>",
+  "max_review_rounds": 2,
+  "max_verify_retries": 2,
+  "merge_on_approve": true,
+  "check_timeout_s": 1800,
+  "repos": [
+    {
+      "name": "<short name>",
+      "path": ".",
+      "base": "main",
+      "link_files": [],
+      "checks": [
+        { "name": "<sub-project>", "when": ["<sub-project>/**"], "setup": "cd <sub> && npm ci", "run": "cd <sub> && npm run check" }
+      ]
+    }
+  ],
+  "reviewers": [
+    { "role": "security", "agent": "factory-review-security" },
+    { "role": "ux",   "agent": "factory-review-ux",   "when": ["<ui globs>"] },
+    { "role": "ui",   "agent": "factory-review-ui",   "when": ["<ui globs>"] },
+    { "role": "code", "agent": "factory-review-code" }
+  ],
+  "guard": { "deny_patterns": ["<regexes for commands no agent may run, e.g. production deploy or prod database commands>"] }
+}
+```
+- `checks[].when`: globs over changed paths; omit to always run. `setup` runs once per worktree.
+- `link_files`: files to symlink from the main checkout into each worktree (for example a dev-only `.env` the tests read). The guard still stops agents from reading them.
+- `reviewers[].when`: a reviewer whose globs match no changed file is skipped with an automatic PASS.
+
+## 3. Write `factory/context.md`
+One page an agent reads cold: what the product is, the stack, how to run each check, where the design system and standards live, conventions that are easy to break, and pointers to the repo's own docs. Pointers over copies.
+
+## 4. Write `factory/policy.md`
+What the approver must ESCALATE instead of approving. Name categories with the paths and keywords that identify them: schema and migrations, auth and permissions, money and billing, deleting data, sending messages to people, public claims in copy, deploy and CI config, dependency additions. Add a size limit ("more than 400 changed lines, excluding lockfiles and generated files").
+
+## 5. Check
+`python3 factory/bin/factory.py doctor` must print `healthy`. Then tell the human the three commands to start with: `/factory serve`, `/factory <feature>`, `/factory intake paste`.

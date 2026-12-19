@@ -1,0 +1,18 @@
+{
+  "project": "PROJECT_NAME",
+  "worktree_root": "~/.factory-worktrees/PROJECT_NAME",
+  "max_review_rounds": 2,
+  "max_verify_retries": 2,
+  "merge_on_approve": true,
+  "check_timeout_s": 1800,
+  "repos": [
+    { "name": "PROJECT_NAME", "path": ".", "base": "main", "link_files": [], "checks": [] }
+  ],
+  "reviewers": [
+    { "role": "security", "agent": "factory-review-security" },
+    { "role": "ux", "agent": "factory-review-ux" },
+    { "role": "ui", "agent": "factory-review-ui" },
+    { "role": "code", "agent": "factory-review-code" }
+  ],
+  "guard": { "deny_patterns": [] }
+}
