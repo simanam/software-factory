@@ -44,6 +44,15 @@ the slices in order, never one whose blockers have not merged.
 - Errors and reports: `/factory intake sentry` or a pasted log turns them into backlog items.
 - Queue work by hand: add `- [ ] [feature] ...` lines to `factory/backlog.md`, then `/factory next`.
 
+**Overnight.** Queue the work (approved plan slices, or `- [ ]` lines in `factory/backlog.md`),
+then `/factory autopilot` before bed. It runs a preflight, then takes one backlog item at a time,
+each in a fresh headless `claude -p "/factory next"`, until a brake stops it: a job or dollar cap,
+a stop time, an empty backlog, two jobs in a row that need you, or a session that made no progress.
+Approved jobs are **held, not merged**. In the morning, `factory/autopilot/latest.md` lists what is
+ready (`/factory approve <job>` merges it), what needs a decision, what each job cost, and every
+command the allowlist refused. `/factory autopilot stop` stops it after the current job. The laptop
+has to stay on power with the lid open; `caffeinate` keeps it awake.
+
 **What a plan's architecture covers** (`factory.py arch-status` refuses one that skips a section):
 summary, starting point, requirements with sourced or labelled-assumed numbers, at least two
 options and why one won, components, data model and who owns each piece of state, key flows,
@@ -72,6 +81,7 @@ updates the kit's own files and never touches the project's config, policy, cont
 | `/factory approve <job or plan>` | Merge a job that is waiting for you, or publish an approved plan to the backlog |
 | `/factory rework <job> <note>` | Send a job back to its builder with your note (also saved as a learning) |
 | `/factory answer <job or plan> <text>` | Answer the spec-writer's or the architect's questions |
+| `/factory autopilot [args]` · `autopilot stop` | Run the backlog unattended on this machine, one job at a time, until a brake stops it; merges are held for you |
 | `/factory status` · `serve` · `setup` · `doctor` | Board summary · dashboard on :8787 · fit to the repo · health check |
 
 ## How it fits together
@@ -111,6 +121,7 @@ updates the kit's own files and never touches the project's config, policy, cont
 - **Verification before prose.** This follows Lauren Tan's trust pyramid: deterministic checks first, then runtime verification, then prose. With a `verify_stack`, reviewers run the real app and attack it (route exposure, cross-tenant reads) instead of reasoning about it.
 - **Brakes**: two review rounds and two verify retries, then a human. Intake files tickets but never starts work.
 - **Raw intake and job records are gitignored**: they can hold customer data.
+- **Unattended runs** (`autopilot.py`) refuse to start on a failing preflight. They run under `dontAsk` with an allowlist, so anything not on it is refused rather than prompted. Web tools are denied, because backlog items can carry text from logs and issues. guard.py's `autopilot` role keeps the human's checkout from committing, resetting or switching branch. Merges are held for a human.
 
 ## Built on upstream skills
 

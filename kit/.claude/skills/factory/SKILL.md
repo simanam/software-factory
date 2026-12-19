@@ -1,7 +1,7 @@
 ---
 name: factory
 description: Run the software factory. Plans a requirements doc or a new project into an approved architecture and backlog slices, and takes a feature, bug or backlog item through spec, build, parallel review, and approval, then merges it locally or hands it to a human.
-argument-hint: "<feature> | next | bug <report> | plan <doc or text> | new <doc or idea> | intake <source> [args] | approve <job> | rework <job> <note> | answer <job> <text> | status | serve | setup | doctor"
+argument-hint: "<feature> | next | bug <report> | plan <doc or text> | new <doc or idea> | intake <source> [args] | autopilot [run args] | autopilot stop | approve <job> | rework <job> <note> | answer <job> <text> | status | serve | setup | doctor"
 disable-model-invocation: true
 ---
 
@@ -115,6 +115,28 @@ Same as a feature with `--type bug`. Put the report (redacted: no customer data)
 2. A plan slice (the output has `plan` and `slice`): `F init-job "<title>" --type <type> --source plan --plan-slice <plan>:<slice>`. Anything else: `F init-job "<title>" --type <bug|feature from the item's tag> --source backlog --request "<the item, plus the triage file's candidate section if it names one>"`.
 3. `F next --take <id>` marks the item taken. Run **The pipeline**.
 
+### `/factory autopilot [args]`: run the backlog unattended (overnight)
+`factory/bin/autopilot.py` takes backlog items one at a time, each as a fresh headless
+`claude -p "/factory next"`, and stops at its brakes. This session only starts and reports it.
+1. `python3 factory/bin/autopilot.py check`. Not ready: show each FAIL and what fixes it; stop.
+2. Show the caps it will run with (`autopilot` in config.json, overridden by the args the human
+   gave: `--jobs N`, `--budget USD`, `--job-budget USD`, `--hours H` or `--until HH:MM`, `--merge`).
+   If the human passed `--merge`, say plainly that approved jobs will merge into the base branch
+   with nobody watching.
+3. `python3 factory/bin/autopilot.py run --background <args>`. Tell the human: the report is
+   `factory/autopilot/latest.md` (rewritten after every job), `/factory autopilot stop` stops it after
+   the current job, and the laptop must stay on power with the lid open (caffeinate keeps it awake).
+
+`/factory autopilot stop` runs `autopilot.py stop` (add `--now` only if the human says now);
+`/factory autopilot status` runs `autopilot.py status`.
+
+**In the morning**, `/factory status`: jobs at needs-human with "held for a human merge" passed every
+check and review and wait only for `/factory approve <job>`; the others need a decision.
+
+**Inside an autopilot session** (`FACTORY_AUTOPILOT=1`): nobody is there, so never ask; every
+question becomes needs-human (rule 9). Tool calls outside the allowlist are refused, not prompted:
+work around a refusal once, else set needs-human naming the command, so the human can allow it.
+
 ### `/factory approve <job>`
 **A plan** (type `plan`, stage `needs-human`): `F publish <plan>`. Tell the human how many slices went into the backlog, any `check_added`, and that `factory/backlog.md` (and `factory/config.json` if a check was added) changed and are theirs to commit. Then `/factory next` starts slice 01.
 
@@ -193,6 +215,7 @@ Fit the factory to this repo. Read `.claude/skills/factory/setup.md` and follow 
 - `2` (base moved): resume the builder: "The base branch moved. Merge <base> into your branch, resolve, commit." Then go to step 4.2: verify again, then merge. Reviews stand unless the merge needed conflict resolution, in which case open a new round.
 - `6` (head moved after verify): `F verify <id>` again, then merge.
 - `5` (conflict) or `8` (base checkout dirty): needs-human with the reason printed.
+- `9` (held: an autopilot run): `F merge` already set needs-human with the note; say the job is approved and held for the human to merge with `/factory approve <job>`, and end the run.
 
 ## After every run
 Say in two or three lines where the job is and what the human can do next: `/factory approve <job>`, `/factory rework <job> <note>`, or `/factory answer <job> <text>`, plus the dashboard address.

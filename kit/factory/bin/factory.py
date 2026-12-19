@@ -601,7 +601,8 @@ def cmd_merge(a):
 
     Exit codes: 0 merged · 2 base moved (builder must merge base in, then
     re-verify) · 5 conflict · 6 head moved since verify · 8 needs a human
-    (the base checkout has uncommitted changes) · 1 other."""
+    (the base checkout has uncommitted changes to files this job changes) · 9 held: every
+    check passed, but FACTORY_HOLD_MERGES=1 (autopilot) leaves the merge to a human · 1 other."""
     cfg = config()
     b = board()
     j = job(b, a.job)
@@ -631,6 +632,19 @@ def cmd_merge(a):
         plan.append((name, rp, r, head, base_wt))
     if not plan:
         die("nothing to merge: no repo has changes")
+    if os.environ.get("FACTORY_HOLD_MERGES") == "1":
+        # Autopilot: every check above passed, so this would merge now. A person merges it instead,
+        # with `/factory approve <job>` in the morning; nothing lands on a base branch unwatched.
+        j["stage"] = "needs-human"
+        j["held"] = True
+        j["note"] = "approved; held for a human merge (autopilot): /factory approve " + j["id"]
+        j["updated"] = now()
+        save(b)
+        log(j["id"], "merge", "held", "FACTORY_HOLD_MERGES=1")
+        out({"merged": False, "held": True, "repos": [n for n, *_ in plan],
+             "reason": "autopilot holds merges; the human merges with /factory approve"})
+        sys.exit(9)
+    j.pop("held", None)
     msg = f"factory: {j['id']} {j['title']}\n\nMerged by the software factory. Records: factory/jobs/{j['id']}/"
     done = []
     for name, rp, r, head, base_wt in plan:

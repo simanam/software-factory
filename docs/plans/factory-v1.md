@@ -60,3 +60,30 @@ builds the job's request from the slice and points the spec-writer at the archit
       `npm run check`; next gave slice 01 with the architecture pointer and held the other 21.
       Found: a criterion said "shown in the PR description" (there are no PRs); planner rule added
 - [ ] First real plan in a real project (Docket's A4, one user / many companies, is a candidate)
+
+## v1.5: autopilot (overnight, on the laptop)
+
+Why: `/factory next` does one job and stops. Modelled on super-board's run loop (preflight halts,
+one builder at a time, "no progress" halt, graceful stop, resume from the board) and Matt Pocock's
+"start slow": a human-curated queue, hard caps, drafts not deploys. Measured 2026-12-19:
+`claude -p "/factory status"` works headless with `--permission-mode dontAsk` and a `--settings`
+allowlist (0 denials), and cost $2.50, about 240k tokens of cache creation, mostly FreightPassport's
+211 KB CLAUDE.md. Every job pays that again, so the caps are in dollars.
+
+- [x] `factory/bin/autopilot.py run|check|stop|status`: preflight (no live autopilot, doctor
+      healthy, `claude` present, no merge in progress, the project's own preflight commands), then
+      one `claude -p "/factory next"` at a time under its own process group, with per-job and total
+      dollar caps, a job timeout, a stop time, a max job count, a STOP file, `caffeinate` on macOS
+- [x] Halts: backlog drained or only blocked items left, two jobs in a row that need the human or
+      stalled, a run that created no job (no progress), any cap reached, a STOP file
+- [x] After every job: `F stack <job> down`, whatever happened
+- [x] Merges held by default: `F merge` with `FACTORY_HOLD_MERGES=1` records the job as approved
+      and held (exit 9) instead of merging; `/factory approve` in the morning merges it
+- [x] The run's own settings file: dontAsk + an allowlist (config `autopilot.allow`), a deny list
+      (git push, deploys), and guard.py's `autopilot` role as an outer hook (git that changes state and deletes only in worktrees, writes only in the project, worktrees or temp)
+- [x] Morning report, rewritten after every job: outcome, cost, duration, what to run next, and every
+      permission denial (the allowlist gaps)
+- [x] Tests with a fake `claude` that drives the real factory.py; mutation checks
+- [x] Docket: preflight for the dev containers, allowlist for verify-docket
+- [x] One real unattended job in a throwaway repo (2026-12-19: held after spec, build, verify, 2 reviews, APPROVE; $3.62, 6.5 min). It found the worktrees outside the project refused every command there, which `--add-dir` fixed (re-checked live, 0 denials)
+- [ ] One real unattended job in FreightPassport, watched, before trusting a night (measure the real per-job cost; the $25 cap is an estimate)

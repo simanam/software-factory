@@ -2,3 +2,5 @@
 board.json
 jobs/
 inbox/
+# Autopilot runs: transcripts of sessions over this repo, kept local.
+autopilot/

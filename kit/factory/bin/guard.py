@@ -6,7 +6,13 @@ human's own session. Exit 2 blocks the tool call and shows stderr to the agent.
 Any error inside the guard fails OPEN (exit 0): a broken guard must not wedge
 the factory, and the merge gate is the backstop.
 
-Roles: builder | spec | architect | planner | review:<role> | approver | triager
+Roles: builder | spec | architect | planner | review:<role> | approver | triager | autopilot
+
+`autopilot` is the outer layer for an unattended run (factory/bin/autopilot.py wires it into
+the run's settings, so it sees the orchestrator and every agent): beyond the rules every role
+gets, git that changes state and deleting happen only under the worktree root, and files are
+written only in the project, the worktree root, or a temp directory. The human's own checkout
+never changes branch, commits or resets while nobody is watching.
 """
 import json
 import os
@@ -23,6 +29,7 @@ SECRET_FILE = re.compile(r"(^|/)(\.env(\.[\w-]+)?|\.npmrc|\.netrc|id_(rsa|ed2551
 SECRET_READ = re.compile(
     r"\b(cat|less|more|head|tail|bat|grep|rg|sed|awk|source|xxd|strings|cp|scp|base64)\b[^|;&]*"
     r"(\.env(?!\.example)(\.[\w-]+)?\b|\.npmrc|id_rsa|id_ed25519|\.pem\b)")
+TEMP = re.compile(r"(^|[\s'\"=])(/private)?(/tmp|/var/folders)/")
 WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
 
 
@@ -60,7 +67,14 @@ def main():
         for d in deny:
             if d.search(cmd):
                 block(f"command matches a project deny pattern ({d.pattern}). See factory/config.json guard.deny_patterns.")
-        if role == "builder":
+        if role == "autopilot":
+            in_wt = str(wt_root) in cmd or Path(data.get("cwd") or "/").resolve().is_relative_to(wt_root)
+            if GIT_MUTATE.search(cmd) and not in_wt:
+                block(f"unattended, git that changes state runs only inside a worktree under {wt_root}. "
+                      "The factory merges with factory.py merge; it never commits in the main checkout.")
+            if DELETE.search(cmd) and not in_wt and not TEMP.search(cmd):
+                block(f"unattended, deleting files is allowed only under {wt_root} or a temp directory.")
+        elif role == "builder":
             in_wt = str(wt_root) in cmd or Path(data.get("cwd") or "/").resolve().is_relative_to(wt_root)
             if re.search(r"\bgit\b[^|;&]*\b(checkout|switch|reset\s+--hard|clean|worktree|branch\s+-[dD])\b", cmd) and not in_wt:
                 block(f"run branch-changing git commands only inside your worktree under {wt_root} "
@@ -78,7 +92,11 @@ def main():
         p = p.resolve() if p.is_absolute() else (project / p).resolve()
         s = str(p)
         jobs = str(factory / "jobs") + os.sep
-        if role == "builder":
+        if role == "autopilot":
+            roots = [project, wt_root] + [Path(t).resolve() for t in ("/tmp", "/private/tmp", "/var/folders", "/private/var/folders")]
+            if not any(p == r or p.is_relative_to(r) for r in roots):
+                block(f"unattended, files are written only in {project}, under {wt_root}, or in a temp directory. Not {s}.")
+        elif role == "builder":
             ok = s.startswith(str(wt_root) + os.sep) or (s.startswith(jobs) and p.name == "build.md")
             if not ok:
                 block(f"the builder writes code only inside its worktree under {wt_root}, "

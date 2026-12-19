@@ -21,6 +21,9 @@
 | Merge gate pinned to the verified head; base must not have moved; distinct exit codes routed to different next steps | super-board merge gate | `factory.py merge` |
 | Read the diff and form hypotheses before the builder's summary; grade earlier findings | super-board `super-review` | `reviewing.md` |
 | Guard hooks: no push, no secret reads, no deletes outside the work area | super-board hooks | `guard.py`, scoped per agent |
+| Unattended loop: preflight halts (run alive, orphan workers, checks not runnable), one job at a time, "no progress" halt, graceful stop, resume from the board | super-board `run` / `stop` | `autopilot.py` |
+| Hard caps before trust: job count, dollars, a human-curated queue, drafts not deploys | Matt Pocock (AFK agents, "start slow"); pstack benny (budgets in config, draft PRs only, fail closed) | `autopilot` config, merges held |
+| One fresh `claude -p` per unit of work, the board as memory between them | ponytail `task-to-pr`; ralph-loop's re-fed prompt | `autopilot.py run_session` |
 | Approval brief with merge danger (one-way or two-way door, blast radius) | mattpocock `pr` | `factory-approver` |
 | Tracer-bullet vertical slices with blocking edges; prefactor first; expand-migrate-contract for wide refactors | mattpocock `to-tickets` (vendored) | `factory-planner`, `slices.md`, blocker-aware `next` |
 | Two shapes before code; one owner per piece of state; idempotent operations; separate before serializing shared state; model the domain | pstack `architect` + principles (vendored) | `factory-architect`, `architecture.md` |

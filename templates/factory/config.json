@@ -22,5 +22,18 @@
     "deps_fail_cvss": 7.0,
     "timeout_s": 600
   },
-  "guard": { "deny_patterns": [] }
+  "guard": { "deny_patterns": [] },
+  "autopilot": {
+    "enabled": true,
+    "max_jobs": 5,
+    "budget_usd": 40,
+    "job_budget_usd": 12,
+    "job_timeout_min": 120,
+    "hours": 8,
+    "hold_merges": true,
+    "max_consecutive_stops": 2,
+    "preflight": [],
+    "allow": [],
+    "deny": []
+  }
 }
