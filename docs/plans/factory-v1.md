@@ -23,3 +23,40 @@ and ponytail, installed into FreightPassport (Docket) and usable in any other re
 - [ ] Prove agents follow the playbooks: first real job, read each agent's output for the skill's fingerprints (red-before-green, Spec/Standards axes, Confidence lines)
 - [ ] First real job through the loop, with the dashboard open; fix what it finds
 - [ ] Later modules: GitHub PR mode, scheduled intake via `/schedule`
+
+## v1.4: planning (`/factory plan`, `/factory new`)
+
+Why: a requirements doc today becomes one oversized spec, nothing designs the architecture, and an
+empty repo has no checks, so verify proves nothing. Built on upstream first (checked 2026-12-19):
+mattpocock `to-tickets` (vertical slices with blocking edges), `domain-modeling` (glossary, ADRs),
+`research`; pstack `architect`, `blast-radius` and five design principles (model the domain,
+foundational thinking, idempotent operations, separate shared state, exhaust the design space).
+Nothing upstream covers reliability and scale (failure modes, capacity, backup and restore): that
+section of the playbook is ours.
+
+Shape: a plan is a board job of type `plan`. architect → `architecture.md` (STATUS line, required
+sections checked by `F arch-status`) → planner → `slices.md` (checked by `F slices-status`:
+numbered, blockers only point backwards, every slice has acceptance criteria, a greenfield slice 01
+names its check command) → **always needs-human**: the architecture is a one-way door → `/factory
+approve <plan>` runs `F publish`, which appends the slices to the backlog with their blocking
+edges. `/factory next` skips a slice whose blockers are not merged, and `F init-job --plan-slice`
+builds the job's request from the slice and points the spec-writer at the architecture.
+
+- [x] Found while designing: `/factory next` rewrites the tracked backlog.md, and merge refused any
+      dirty base, so every backlog job's merge stopped at exit 8. Merge now refuses only local edits
+      to files the job changes. Two regression tests, both red on the old rule
+- [x] Vendor the upstream skills above (manifest + sync + lock)
+- [x] Agents `factory-architect` and `factory-planner`, guard roles `architect` and `planner`
+- [x] factory.py: plan stages, `init-job --type plan [--greenfield]`, `arch-status`, `slices-status`,
+      `publish`, blocker-aware `next`, `init-job --plan-slice`
+- [x] Playbook sections, incl. our own reliability and scale section
+- [x] SKILL.md: `/factory plan`, `/factory new`, approve/rework/answer for plans; spec-writer and
+      code reviewer read the architecture; dashboard shows plans
+- [x] Tests for each validator and the plan → backlog → next → job path; mutation checks
+- [x] README: how to start a new project, add a feature to an existing one, and hand in a requirements doc
+- [x] Proved on a throwaway new project (a fleet-maintenance requirements doc): the architect wrote
+      QUESTIONS (5: stack, sign-in, cost ceiling, retention, alert rules), answers took it to READY;
+      the planner wrote 22 slices, READY first time; publish filled the backlog and set
+      `npm run check`; next gave slice 01 with the architecture pointer and held the other 21.
+      Found: a criterion said "shown in the PR description" (there are no PRs); planner rule added
+- [ ] First real plan in a real project (Docket's A4, one user / many companies, is a candidate)

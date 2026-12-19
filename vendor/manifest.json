@@ -1,6 +1,9 @@
 {
   "_doc": "Upstream skills the factory builds on. Pinned to a commit, copied verbatim into kit/factory/skills/<source>/<skill>/ by `python3 vendor/vendor.py sync`. Never edit the copies: overlays live in the agent prompts. See vendor/README.md.",
-  "exclude": ["agents/*", "*.yaml"],
+  "exclude": [
+    "agents/*",
+    "*.yaml"
+  ],
   "sources": [
     {
       "id": "mattpocock",
@@ -12,7 +15,10 @@
         "skills/engineering/diagnosing-bugs",
         "skills/engineering/code-review",
         "skills/engineering/to-spec",
-        "skills/engineering/codebase-design"
+        "skills/engineering/codebase-design",
+        "skills/engineering/to-tickets",
+        "skills/engineering/domain-modeling",
+        "skills/engineering/research"
       ]
     },
     {
@@ -30,7 +36,14 @@
         "pstack/skills/principle-encode-lessons-in-structure",
         "pstack/skills/principle-boundary-discipline",
         "pstack/skills/principle-sequence-verifiable-units",
-        "pstack/skills/principle-never-block-on-the-human"
+        "pstack/skills/principle-never-block-on-the-human",
+        "pstack/skills/architect",
+        "pstack/skills/blast-radius",
+        "pstack/skills/principle-model-the-domain",
+        "pstack/skills/principle-foundational-thinking",
+        "pstack/skills/principle-make-operations-idempotent",
+        "pstack/skills/principle-separate-before-serializing-shared-state",
+        "pstack/skills/principle-exhaust-the-design-space"
       ]
     },
     {

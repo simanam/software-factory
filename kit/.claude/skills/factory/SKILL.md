@@ -1,7 +1,7 @@
 ---
 name: factory
-description: Run the software factory. Takes a feature, bug or backlog item through spec, build, parallel review, and approval, then merges it locally or hands it to a human.
-argument-hint: "<feature> | next | bug <report> | intake <source> [args] | approve <job> | rework <job> <note> | answer <job> <text> | status | serve | setup | doctor"
+description: Run the software factory. Plans a requirements doc or a new project into an approved architecture and backlog slices, and takes a feature, bug or backlog item through spec, build, parallel review, and approval, then merges it locally or hands it to a human.
+argument-hint: "<feature> | next | bug <report> | plan <doc or text> | new <doc or idea> | intake <source> [args] | approve <job> | rework <job> <note> | answer <job> <text> | status | serve | setup | doctor"
 disable-model-invocation: true
 ---
 
@@ -12,6 +12,16 @@ You are now the **orchestrator**. You run the loop below, spawn every agent, and
 Arguments: `$ARGUMENTS`
 
 ## The loop (edit this to change the factory)
+
+Planning comes first when the work is bigger than one job (a requirements doc, a new project):
+
+```
+  /factory plan | new ──► architect ──► planner ──► needs-human ──/factory approve──► backlog slices
+                          (architecture.md)  (slices.md)   (always: the design      (blockers kept;
+                           STATUS: QUESTIONS ──► plan-questions ◄── /factory answer   next respects them)
+```
+
+Then every backlog item, feature or bug runs the job loop:
 
 ```
                    ┌──────────────────┐
@@ -79,24 +89,49 @@ The reviewer list is not fixed: it is `reviewers` in `factory/config.json`. Addi
 2. `F init-job "<short title>" --type feature --request "<the full feature text>"` prints the job id. The job folder is `factory/jobs/<id>/`.
 3. Run **The pipeline** below.
 
+### `/factory plan <doc path | text>`: plan a large piece of work
+For a requirements doc, an epic, or anything bigger than one job, in a new or existing project.
+1. `F doctor`. If it is not healthy, stop and show what failed.
+2. `F init-job "<short title>" --type plan --request-file <path>` for a document (convert a PDF or
+   Word file to text or markdown first, into the scratchpad, never the repo), or `--request "<text>"`.
+3. Run **The planning pipeline**.
+
+### `/factory new <doc path | idea>`: start a new project
+For an empty or nearly empty repo (`git init`, one commit, then `install.sh`).
+1. `F doctor`. A missing check is expected here; anything else unhealthy stops the run.
+2. If `factory/context.md` is still the template, write a short version from the request: what the
+   product is, who uses it, and "Stack: to be decided by the plan".
+3. `F init-job "<short title>" --type plan --greenfield --request-file <path>` (or `--request`).
+4. Run **The planning pipeline**. The architect proposes the stack as a question; slice 01 is the
+   walking skeleton, and publishing it makes its `Check:` command the repo's check.
+5. After slice 01 merges, run `/factory setup` (it now has code to inspect: checks, context,
+   policy, the verification skill) before taking slice 02.
+
 ### `/factory bug <report>`: a bug job
 Same as a feature with `--type bug`. Put the report (redacted: no customer data) in `--request`.
 
 ### `/factory next`
-1. `F next` shows the first unchecked backlog item. If none, say so and stop.
-2. `F init-job "<title>" --type <bug|feature from the item's tag> --source backlog --request "<the item, plus the triage file's candidate section if it names one>"`.
+1. `F next` shows the first unchecked backlog item whose blockers are merged. If none, say so (and list `blocked`, with what each waits on) and stop.
+2. A plan slice (the output has `plan` and `slice`): `F init-job "<title>" --type <type> --source plan --plan-slice <plan>:<slice>`. Anything else: `F init-job "<title>" --type <bug|feature from the item's tag> --source backlog --request "<the item, plus the triage file's candidate section if it names one>"`.
 3. `F next --take <id>` marks the item taken. Run **The pipeline**.
 
 ### `/factory approve <job>`
-For a `needs-human` job whose question was "may this merge?". Confirm `F round-status <job>` is a complete PASS and `verify.md` is PASS, then do **Merge**. If the job stopped for any other reason, say why and what it needs instead.
+**A plan** (type `plan`, stage `needs-human`): `F publish <plan>`. Tell the human how many slices went into the backlog, any `check_added`, and that `factory/backlog.md` (and `factory/config.json` if a check was added) changed and are theirs to commit. Then `/factory next` starts slice 01.
+
+**A job**: for a `needs-human` job whose question was "may this merge?". Confirm `F round-status <job>` is a complete PASS and `verify.md` is PASS, then do **Merge**. If the job stopped for any other reason, say why and what it needs instead.
 
 ### `/factory rework <job> <note>`
+**A plan**: write the note to `factory/jobs/<plan>/rework-<n>.md`, then run **The planning pipeline** from step 1 (architect, then planner), pointing both at the rework file.
+
+**A job**:
 1. Write the note to `factory/jobs/<job>/rework-<n>.md` (n = next number), and append it as a dated line to `factory/learnings.md` under `## From human rework`.
 2. `F set <job> rework_count=<n> stage=build note="rework: <short>"`. Each rework allows two more review rounds.
 3. Resume the builder (rule 5), pointing at the rework file and the last round folder. Continue the pipeline at **Verify and review**.
 
 ### `/factory answer <job> <text>`
-For a job in `spec-questions`. Write the text to `factory/jobs/<job>/answers-<n>.md`, set `stage=spec`, resume or respawn the spec-writer pointing at the answers file, then continue the pipeline at step 2 of **The pipeline**.
+**A plan** in `plan-questions`: write the text to `factory/jobs/<plan>/answers-<n>.md`, set `stage=architect`, and run **The planning pipeline** from step 1, pointing the architect at the answers file.
+
+**A job** in `spec-questions`. Write the text to `factory/jobs/<job>/answers-<n>.md`, set `stage=spec`, resume or respawn the spec-writer pointing at the answers file, then continue the pipeline at step 2 of **The pipeline**.
 
 ### `/factory intake <source> [args]`
 Pull raw reports from a ticket source and file deduplicated backlog items. **Intake never starts a job.**
@@ -117,6 +152,17 @@ Fit the factory to this repo. Read `.claude/skills/factory/setup.md` and follow 
 
 ### `/factory doctor`
 `F doctor` and explain any FAIL or WARN.
+
+## The planning pipeline
+
+**1. Architecture.** `F set <plan> stage=architect`. Spawn `factory-architect`: "Plan folder: factory/jobs/<plan>/. Write architecture.md." (plus any answers or rework file). Then `F arch-status <plan>`.
+- `INVALID` or `MISSING`: resume the architect once with the exact `missing`, `empty` and `problems`; a second failure is needs-human.
+- `QUESTIONS`: `F set <plan> stage=plan-questions note="<the first question, short>"`, show the human the questions with their recommendations, and end the run.
+- `READY`: continue.
+
+**2. Slices.** `F set <plan> stage=slice`. Spawn `factory-planner`: "Plan folder: factory/jobs/<plan>/. Write slices.md." Then `F slices-status <plan>`. `INVALID`: resume the planner once with the `problems`; a second failure is needs-human.
+
+**3. The human approves the design, always.** An architecture is a one-way door, so a plan never publishes itself. `F set <plan> stage=needs-human note="plan ready: <N> slices"`. Show the human: the *Summary*, the chosen option from *Options considered*, each one-way door from *Decisions*, the first three rows of *Failure modes*, the *Capacity and scale* limit, and the slice list (number, title, blocked by). Then: `/factory approve <plan>`, or `/factory rework <plan> <what to change>`. End the run.
 
 ## The pipeline
 
@@ -143,7 +189,7 @@ Fit the factory to this repo. Read `.claude/skills/factory/setup.md` and follow 
 - `APPROVE` and `merge_on_approve` is true: **Merge**.
 - `APPROVE` and `merge_on_approve` is false, or `ESCALATE`: `F set <id> stage=needs-human note="<the decision's first Brief line>"`, show the human the Brief and "Why a human" sections, and end the run.
 
-**Merge.** `F merge <id>`. On success, append the decision's `## Lessons` lines (if any) as dated bullets to `factory/learnings.md`, and tell the human what merged where and that nothing was pushed. If the diff changed a journey a `.claude/skills/verify-*/features/` file describes, add a backlog chore to refresh it with `factory/skills/pstack/maintain-verification-skill/SKILL.md`. On an exit code:
+**Merge.** `F merge <id>`. If the job is slice 01 of a greenfield plan, say that `/factory setup` comes next. On success, append the decision's `## Lessons` lines (if any) as dated bullets to `factory/learnings.md`, and tell the human what merged where and that nothing was pushed. If the diff changed a journey a `.claude/skills/verify-*/features/` file describes, add a backlog chore to refresh it with `factory/skills/pstack/maintain-verification-skill/SKILL.md`. On an exit code:
 - `2` (base moved): resume the builder: "The base branch moved. Merge <base> into your branch, resolve, commit." Then go to step 4.2: verify again, then merge. Reviews stand unless the merge needed conflict resolution, in which case open a new round.
 - `6` (head moved after verify): `F verify <id>` again, then merge.
 - `5` (conflict) or `8` (base checkout dirty): needs-human with the reason printed.

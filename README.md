@@ -11,6 +11,46 @@ feature ─► spec-writer ─► builder ─► verify ─► security · ux ·
          questions ─► you                                               ESCALATE ─► you
 ```
 
+Bigger work starts with a plan: `/factory plan <requirements doc>` designs the architecture
+(including how it fails, how far it scales and how it is run), splits it into small slices with
+their dependencies, and waits for your approval before anything is built.
+
+```
+requirements doc ─► architect ─► planner ─► you approve ─► backlog slices ─► /factory next (one job each)
+                    architecture.md  slices.md
+```
+
+## How to use it
+
+**A new project.**
+```bash
+mkdir myapp && cd myapp && git init && git commit --allow-empty -m start
+~/Documents/software-factory/install.sh .
+```
+Restart Claude Code in `myapp`, then `/factory new requirements.md` (a file, or the idea in a
+sentence or two). The architect proposes the stack and the design and asks you what only you can
+decide (paid services, a cost ceiling, data you must keep). Answer with `/factory answer <plan> ...`.
+You then see the design and the slices; `/factory approve <plan>` puts them in the backlog. Slice 01
+is always a walking skeleton (the app starts, one test passes, one check command), so every later
+slice is verified for real. After it merges, run `/factory setup` once, then `/factory next` takes
+the slices in order, never one whose blockers have not merged.
+
+**An existing project.** `install.sh`, then `/factory setup` once. After that:
+- A feature: `/factory add CSV export to the loads page`
+- A bug: `/factory bug clicking Send twice mails the broker twice`
+- Something bigger than one job (an epic, a requirements doc): `/factory plan docs/epic.md`. The
+  architect designs it against the code that is really there, then it goes through the same
+  approve-then-backlog path as a new project.
+- Errors and reports: `/factory intake sentry` or a pasted log turns them into backlog items.
+- Queue work by hand: add `- [ ] [feature] ...` lines to `factory/backlog.md`, then `/factory next`.
+
+**What a plan's architecture covers** (`factory.py arch-status` refuses one that skips a section):
+summary, starting point, requirements with sourced or labelled-assumed numbers, at least two
+options and why one won, components, data model and who owns each piece of state, key flows,
+a failure-mode table, capacity now and at 10x with the first thing that breaks, retries and
+duplicates, security boundaries, operations (deploy, migrations, backup and restore, monitoring,
+cost), decisions marked one-way or two-way door, and questions for you.
+
 ## Install into a project
 
 ```bash
@@ -25,11 +65,13 @@ updates the kit's own files and never touches the project's config, policy, cont
 |---|---|
 | `/factory <feature>` | Run a new job through the loop |
 | `/factory bug <report>` | Same, as a bug: the spec must name a command that reproduces it, and the builder shows red before green |
-| `/factory next` | Run the first unchecked item in `factory/backlog.md` |
+| `/factory plan <doc or text>` | Design the architecture, split it into slices, wait for your approval, then fill the backlog |
+| `/factory new <doc or idea>` | The same for an empty repo: the architect picks the stack, and slice 01 is a walking skeleton |
+| `/factory next` | Run the first backlog item whose blockers have merged |
 | `/factory intake <source> [args]` | Pull reports from a source (paste, sentry, github-issues, railway-logs…), triage and dedupe them into the backlog. Never starts a job |
-| `/factory approve <job>` | Merge a job that is waiting for you |
+| `/factory approve <job or plan>` | Merge a job that is waiting for you, or publish an approved plan to the backlog |
 | `/factory rework <job> <note>` | Send a job back to its builder with your note (also saved as a learning) |
-| `/factory answer <job> <text>` | Answer the spec-writer's questions |
+| `/factory answer <job or plan> <text>` | Answer the spec-writer's or the architect's questions |
 | `/factory status` · `serve` · `setup` · `doctor` | Board summary · dashboard on :8787 · fit to the repo · health check |
 
 ## How it fits together
@@ -48,7 +90,7 @@ updates the kit's own files and never touches the project's config, policy, cont
 | Config | `factory/config.json`: repos, checks, reviewers, limits, deny patterns | the project |
 | Context, policy | `factory/context.md`, `factory/policy.md` | the project |
 | Memory | `factory/learnings.md`, `factory/out-of-scope.md`, `factory/backlog.md` | the factory and you |
-| Job records | `factory/jobs/<id>/`: request, spec, build, round-N/{verify,review-*}, decision, log.tsv | agents (gitignored) |
+| Job records | `factory/jobs/<id>/`: request, spec, build, round-N/{verify,review-*}, decision, log.tsv; a plan holds architecture.md and slices.md | agents (gitignored) |
 
 ## Extending it (the modular parts)
 

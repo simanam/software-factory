@@ -28,8 +28,16 @@ BACKLOG = FACTORY / "backlog.md"
 INBOX = FACTORY / "inbox"
 LEDGER = INBOX / "ledger.json"
 
-STAGES = ["spec", "spec-questions", "build", "verify", "review", "approve",
-          "needs-human", "merged", "dropped"]
+STAGES = ["architect", "plan-questions", "slice", "spec", "spec-questions", "build", "verify",
+          "review", "approve", "needs-human", "planned", "merged", "dropped"]
+# A plan's architecture.md must carry every one of these sections, each non-empty. The
+# reliability ones are the point: a design that never says how it fails is not a design.
+ARCH_SECTIONS = ["Summary", "Starting point", "Requirements and constraints", "Options considered",
+                 "Components and boundaries", "Data model and ownership", "Key flows", "Failure modes",
+                 "Capacity and scale", "Consistency and idempotency", "Security and trust boundaries",
+                 "Operations", "Decisions", "Questions for the human", "Out of scope"]
+SLICE_RE = re.compile(r"^##\s+(\d{2})\s*[:.-]\s*(.+?)\s*$")
+PLAN_REF_RE = re.compile(r"\(plan (\S+) slice (\d{2})(?:, after ([\d, ]+))?\)")
 VERDICT_RE = re.compile(r"^\s*VERDICT:\s*(PASS|CHANGES)\b", re.I)
 DECISION_RE = re.compile(r"^\s*(APPROVE|ESCALATE)\b", re.I)
 SPEC_RE = re.compile(r"^\s*STATUS:\s*(READY|QUESTIONS)\b", re.I)
@@ -157,17 +165,31 @@ def round_dir(j, n=None):
 
 def cmd_init_job(a):
     b = board()
+    extra, request = {}, a.request or a.title
+    if a.request_file:
+        request = Path(a.request_file).expanduser().read_text()
+    if a.plan_slice:
+        pid, _, num = a.plan_slice.partition(":")
+        pj = job(b, pid)
+        sl = next((x for x in parse_slices(JOBS / pj["id"] / "slices.md")[0] if x["num"] == num.zfill(2)), None)
+        if not sl:
+            die(f"plan {pj['id']} has no slice {num}")
+        request = (f"{sl['body']}\n\nPart of plan {pj['id']} (slice {sl['num']} of its slices.md). Before writing the "
+                   f"spec, read factory/jobs/{pj['id']}/architecture.md; the spec must not contradict it, and "
+                   f"anything it would change is a QUESTION, not an assumption.\n")
+        extra = {"plan": pj["id"], "slice": sl["num"]}
     nums = [int(j["id"].split("-")[0]) for j in b["jobs"] if j["id"].split("-")[0].isdigit()]
     jid = f"{(max(nums) + 1) if nums else 1:03d}-{slug(a.title)}"
     d = JOBS / jid
     d.mkdir(parents=True, exist_ok=True)
-    request = a.request or a.title
-    write_atomic(d / "request.md", f"# {a.title}\n\nType: {a.type}\nSource: {a.source}\n\n{request}\n")
+    kind = "plan" if a.type == "plan" else a.type
+    head = f"# {a.title}\n\nType: {kind}{' (new project)' if a.greenfield else ''}\nSource: {a.source}\n\n"
+    write_atomic(d / "request.md", head + request.rstrip() + "\n")
     b["jobs"].append({
         "id": jid, "title": a.title, "type": a.type, "source": a.source,
-        "stage": "spec", "round": 0, "branch": f"factory/{jid}", "repos": {},
+        "stage": "architect" if a.type == "plan" else "spec", "round": 0, "branch": f"factory/{jid}", "repos": {},
         "rounds": [], "reviews": {}, "agents": {}, "note": "",
-        "verify_attempts": 0, "rework_count": 0,
+        "verify_attempts": 0, "rework_count": 0, "greenfield": bool(a.greenfield), **extra,
         "created": now(), "updated": now(),
     })
     save(b)
@@ -205,6 +227,141 @@ def cmd_spec_status(a):
     first = next((l for l in p.read_text().splitlines() if l.strip()), "")
     m = SPEC_RE.match(first)
     out({"status": m.group(1).upper() if m else "INVALID", "first_line": first})
+
+
+def sections(text):
+    """'## Heading' -> body text, for every second-level heading."""
+    out_, cur = {}, None
+    for line in text.splitlines():
+        m = re.match(r"^##\s+(.+?)\s*$", line)
+        if m and not line.startswith("###"):
+            cur = m.group(1).strip()
+            out_[cur] = []
+        elif cur:
+            out_[cur].append(line)
+    return {k: "\n".join(v).strip() for k, v in out_.items()}
+
+
+def check_architecture(path):
+    if not path.exists():
+        return {"status": "MISSING"}
+    text = path.read_text()
+    first = next((l for l in text.splitlines() if l.strip()), "")
+    m = SPEC_RE.match(first)
+    sec = {k.lower(): v for k, v in sections(text).items()}
+    find = lambda name: next((v for k, v in sec.items() if k.startswith(name.lower())), None)
+    missing = [s for s in ARCH_SECTIONS if find(s) is None]
+    empty = [s for s in ARCH_SECTIONS if find(s) is not None and not find(s)]
+    problems = []
+    fm = find("Failure modes") or ""
+    if fm and len([l for l in fm.splitlines() if l.strip().startswith("|") and not re.match(r"^\|[\s:|-]+\|$", l.strip())]) < 2:
+        problems.append("Failure modes needs a table: a header row and at least one failure")
+    status = m.group(1).upper() if m else "INVALID"
+    if status == "QUESTIONS" and not re.search(r"^\s*(\d+\.|[-*])\s+\S", find("Questions for the human") or "", re.M):
+        problems.append("STATUS: QUESTIONS but 'Questions for the human' lists none")
+    if missing or empty or problems:
+        status = "INVALID"
+    return {"status": status, "first_line": first, "missing": missing, "empty": empty, "problems": problems}
+
+
+def parse_slices(path, greenfield=False):
+    """slices.md -> (slices, problems). A slice: '## NN: title', then Type:, Blocked by:,
+    optional Repos: and Check:, a body, and '- [ ]' acceptance criteria."""
+    if not path.exists():
+        return [], ["slices.md is missing"]
+    lines = path.read_text().splitlines()
+    first = next((l for l in lines if l.strip()), "")
+    problems = [] if re.match(r"^\s*STATUS:\s*READY\b", first, re.I) else ["first line must be STATUS: READY"]
+    slices, cur = [], None
+    for line in lines:
+        m = SLICE_RE.match(line)
+        if m:
+            cur = {"num": m.group(1), "title": m.group(2), "type": None, "after": None, "check": None,
+                   "criteria": 0, "lines": [line]}
+            slices.append(cur)
+            continue
+        if line.startswith("## "):
+            cur = None
+        if cur is None:
+            continue
+        cur["lines"].append(line)
+        f = re.match(r"^\s*(Type|Blocked by|Check)\s*:\s*(.*?)\s*$", line, re.I)
+        if f:
+            k, v = f.group(1).lower(), f.group(2)
+            if k == "type":
+                cur["type"] = v.lower()
+            elif k == "check":
+                cur["check"] = v.strip("` ") or None
+            else:
+                cur["after"] = [] if re.match(r"^(none|-|—)", v, re.I) else re.findall(r"\d{2}", v)
+        if re.match(r"^\s*- \[ \]\s+\S", line):
+            cur["criteria"] += 1
+    if not slices:
+        problems.append("no slices: each starts with '## NN: title'")
+    for i, s in enumerate(slices, 1):
+        n = f"slice {s['num']}"
+        if int(s["num"]) != i:
+            problems.append(f"{n}: slices are numbered 01, 02, ... in order; expected {i:02d}")
+        if s["type"] not in ("feature", "chore", "bug"):
+            problems.append(f"{n}: Type must be feature, chore or bug")
+        if s["after"] is None:
+            problems.append(f"{n}: needs a 'Blocked by:' line (none, or earlier slice numbers)")
+        elif any(int(x) >= int(s["num"]) for x in s["after"]):
+            problems.append(f"{n}: may only be blocked by earlier slices")
+        if not s["criteria"]:
+            problems.append(f"{n}: needs at least one '- [ ]' acceptance criterion")
+        s["body"] = "\n".join(s.pop("lines")).strip()
+    if greenfield and slices and not slices[0]["check"]:
+        problems.append("slice 01 of a new project is the walking skeleton and must name its 'Check:' command")
+    return slices, problems
+
+
+def cmd_arch_status(a):
+    j = job(board(), a.job)
+    out(check_architecture(JOBS / j["id"] / "architecture.md"))
+
+
+def cmd_slices_status(a):
+    j = job(board(), a.job)
+    slices, problems = parse_slices(JOBS / j["id"] / "slices.md", j.get("greenfield"))
+    out({"status": "INVALID" if problems else "READY", "problems": problems,
+         "slices": [{k: s[k] for k in ("num", "title", "type", "after", "check")} for s in slices]})
+
+
+def cmd_publish(a):
+    """Approve a plan: append its slices to the backlog with their blocking edges.
+    For a new project with no checks yet, slice 01's Check becomes the repo's check."""
+    cfg = config()
+    b = board()
+    j = job(b, a.job)
+    if j.get("type") != "plan":
+        die(f"{j['id']} is not a plan")
+    if j["stage"] == "planned":
+        die(f"{j['id']} is already published")
+    arch = check_architecture(JOBS / j["id"] / "architecture.md")
+    if arch["status"] != "READY":
+        die(f"architecture.md is {arch['status']}: {arch.get('missing') or arch.get('problems') or arch.get('first_line')}")
+    slices, problems = parse_slices(JOBS / j["id"] / "slices.md", j.get("greenfield"))
+    if problems:
+        die("slices.md: " + "; ".join(problems))
+    rows = [f"\n## Plan {j['id']}: {j['title']}\n", f"Architecture: factory/jobs/{j['id']}/architecture.md\n"]
+    for s in slices:
+        after = f", after {', '.join(s['after'])}" if s["after"] else ""
+        rows.append(f"- [ ] [{s['type']}] {s['num']} {s['title']} (plan {j['id']} slice {s['num']}{after})")
+    text = BACKLOG.read_text() if BACKLOG.exists() else "# Backlog\n"
+    write_atomic(BACKLOG, text.rstrip() + "\n" + "\n".join(rows) + "\n")
+    added = None
+    if j.get("greenfield") and slices[0]["check"] and not cfg["repos"][0].get("checks"):
+        raw = load_json(CONFIG, {})
+        raw["repos"][0]["checks"] = [{"name": "check", "run": slices[0]["check"]}]
+        write_atomic(CONFIG, json.dumps(raw, indent=2) + "\n")
+        added = slices[0]["check"]
+    j["stage"] = "planned"
+    j["note"] = f"{len(slices)} slices in the backlog"
+    j["updated"] = now()
+    save(b)
+    log(j["id"], "publish", "planned", f"{len(slices)} slices")
+    out({"published": len(slices), "backlog": str(BACKLOG), "check_added": added})
 
 
 def cmd_worktrees(a):
@@ -421,6 +578,14 @@ def cmd_decision(a):
     out({"decision": d})
 
 
+def dirty_paths(wt):
+    """Paths with uncommitted changes, tracked or untracked (both sides of a rename)."""
+    out_ = []
+    for line in git(wt, "status", "--porcelain", "--untracked-files=all").splitlines():
+        out_ += [p.strip().strip('"') for p in line[3:].split(" -> ")]
+    return out_
+
+
 def worktree_for_branch(rp, branch):
     cur = None
     for line in git(rp, "worktree", "list", "--porcelain").splitlines():
@@ -455,9 +620,13 @@ def cmd_merge(a):
                  "reason": f"{r['base']} moved; the builder must merge {r['base']} into {j['branch']}, then re-verify"})
             sys.exit(2)
         base_wt = worktree_for_branch(rp, r["base"])
-        if base_wt and git(base_wt, "status", "--porcelain", "--untracked-files=no"):
+        # Only local edits the merge would touch block it. Unrelated ones (the factory's own
+        # backlog.md and learnings.md, a human's work in progress) survive a merge untouched,
+        # and git refuses to overwrite the rest; this turns that refusal into a clear exit 8.
+        clash = sorted(set(dirty_paths(base_wt)) & set(changed_files(wt, r["base"]))) if base_wt else []
+        if clash:
             out({"merged": False, "repo": name,
-                 "reason": f"{base_wt} has {r['base']} checked out with uncommitted changes; merge by hand"})
+                 "reason": f"{base_wt} has uncommitted changes to files this job changes: {', '.join(clash[:5])}; merge by hand"})
             sys.exit(8)
         plan.append((name, rp, r, head, base_wt))
     if not plan:
@@ -543,17 +712,34 @@ def backlog_mark(jid, mark):
 
 
 def cmd_next(a):
-    """Print the first unchecked backlog item and mark it taken (`[~]`)."""
+    """Print the first unchecked backlog item whose blockers are merged, and mark it
+    taken (`[~]`). A plan slice names its blockers as `(plan <id> slice NN, after A, B)`."""
     lines = backlog_lines()
+    done = set()
+    for l in lines:
+        m = PLAN_REF_RE.search(l)
+        if m and l.startswith("- [x]"):
+            done.add((m.group(1), m.group(2)))
+    blocked = []
     for i, l in enumerate(lines):
         m = re.match(r"^- \[ \] (.+)$", l)
-        if m:
-            if a.take:
-                lines[i] = f"- [~] {m.group(1)} (job {a.take})"
-                write_atomic(BACKLOG, "\n".join(lines) + "\n")
-            out({"item": m.group(1), "line": i + 1})
-            return
-    out({"item": None})
+        if not m:
+            continue
+        ref = PLAN_REF_RE.search(l)
+        waiting = [x for x in re.findall(r"\d{2}", ref.group(3) or "") if (ref.group(1), x) not in done] if ref else []
+        if waiting:
+            blocked.append({"item": m.group(1), "waiting_on": waiting})
+            continue
+        if a.take:
+            lines[i] = f"- [~] {m.group(1)} (job {a.take})"
+            write_atomic(BACKLOG, "\n".join(lines) + "\n")
+        res = {"item": m.group(1), "line": i + 1}
+        if ref:
+            res.update({"plan": ref.group(1), "slice": ref.group(2),
+                        "type": (re.search(r"\[(feature|bug|chore)\]", l) or [None, "feature"])[1]})
+        out(res)
+        return
+    out({"item": None, "blocked": blocked})
 
 
 def cmd_intake_record(a):
@@ -723,9 +909,12 @@ def main():
 
     c = s.add_parser("init-job", help="create a job folder and board entry; prints the id")
     c.add_argument("title")
-    c.add_argument("--type", default="feature", choices=["feature", "bug", "chore"])
+    c.add_argument("--type", default="feature", choices=["feature", "bug", "chore", "plan"])
     c.add_argument("--source", default="human")
     c.add_argument("--request", help="full request text (defaults to the title)")
+    c.add_argument("--request-file", help="read the request from this file (a requirements doc)")
+    c.add_argument("--greenfield", action="store_true", help="a plan for a new project")
+    c.add_argument("--plan-slice", metavar="PLAN:NN", help="build the request from a published plan's slice")
     c.set_defaults(fn=cmd_init_job)
 
     c = s.add_parser("set", help="set fields: stage=build note=... agent.builder=<id>")
@@ -739,7 +928,10 @@ def main():
                         ("verify", cmd_verify, "run configured checks; writes round-N/verify.md"),
                         ("reviewers", cmd_reviewers, "which reviewers run this round (writes skip files)"),
                         ("round-status", cmd_round_status, "WAIT FOR ALL: verdicts of the current round"),
-                        ("decision", cmd_decision, "APPROVE | ESCALATE from decision.md")]:
+                        ("decision", cmd_decision, "APPROVE | ESCALATE from decision.md"),
+                        ("arch-status", cmd_arch_status, "READY | QUESTIONS | INVALID from a plan's architecture.md"),
+                        ("slices-status", cmd_slices_status, "READY | INVALID from a plan's slices.md"),
+                        ("publish", cmd_publish, "append an approved plan's slices to the backlog")]:
         c = s.add_parser(name, help=h)
         c.add_argument("job")
         c.set_defaults(fn=fn)

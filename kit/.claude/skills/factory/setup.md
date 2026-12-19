@@ -2,6 +2,11 @@
 
 Run once after install, and again whenever the repo's tooling changes. Facts come from the repo, not from the human. Ask the human only what the repo cannot tell you, at the end, with a recommended answer for each.
 
+An empty repo has nothing to inspect: run `/factory new <requirements>` first. Its slice 01 (the
+walking skeleton) gives this setup real code, checks and a running app to fit to; run setup after
+that slice merges. If setup runs again on a repo that already has `factory/` files, keep what the
+project wrote and fill only what is missing or wrong.
+
 ## 1. Inspect
 - Languages, frameworks and package managers: `package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, lockfiles, `Dockerfile`, CI files under `.github/workflows/`.
 - The commands that prove a change: typecheck, lint, unit tests, build. Prefer the repo's own aggregate (`npm run check`, `make check`). Note anything that needs secrets or a live service; it does not belong in `checks`.

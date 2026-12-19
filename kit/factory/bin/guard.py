@@ -6,7 +6,7 @@ human's own session. Exit 2 blocks the tool call and shows stderr to the agent.
 Any error inside the guard fails OPEN (exit 0): a broken guard must not wedge
 the factory, and the merge gate is the backstop.
 
-Roles: builder | spec | review:<role> | approver | triager
+Roles: builder | spec | architect | planner | review:<role> | approver | triager
 """
 import json
 import os
@@ -86,6 +86,10 @@ def main():
         elif role == "spec":
             if not (s.startswith(jobs) and p.name == "spec.md"):
                 block(f"the spec-writer writes only factory/jobs/<id>/spec.md. Not {s}.")
+        elif role in ("architect", "planner"):
+            want = "architecture.md" if role == "architect" else "slices.md"
+            if not (s.startswith(jobs) and p.name == want):
+                block(f"the {role} writes only factory/jobs/<id>/{want}. Not {s}.")
         elif role.startswith("review:"):
             want = f"review-{role.split(':', 1)[1]}.md"
             if tool != "Write" or not (s.startswith(jobs) and p.name == want and p.parent.name.startswith("round-")):

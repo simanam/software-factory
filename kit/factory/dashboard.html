@@ -86,13 +86,14 @@
 </aside>
 <script>
 const COLUMNS = [
-  { title: "Needs you", stages: ["needs-human", "spec-questions"], human: true },
+  { title: "Needs you", stages: ["needs-human", "spec-questions", "plan-questions"], human: true },
+  { title: "Plan", stages: ["architect", "slice"] },
   { title: "Spec", stages: ["spec"] },
   { title: "Build", stages: ["build"] },
   { title: "Verify", stages: ["verify"] },
   { title: "Review", stages: ["review"] },
   { title: "Approve", stages: ["approve"] },
-  { title: "Merged", stages: ["merged"] },
+  { title: "Done", stages: ["merged", "planned"] },
 ];
 let state = null, openJob = null, openFile = null, lastBoard = "";
 
@@ -155,7 +156,7 @@ function render() {
   document.title = `Factory · ${b.project || ""}`;
   const reviewers = b.reviewers || [];
   const jobs = b.jobs || [];
-  const human = jobs.filter(j => ["needs-human", "spec-questions"].includes(j.stage)).length;
+  const human = jobs.filter(j => ["needs-human", "spec-questions", "plan-questions"].includes(j.stage)).length;
   document.getElementById("counts").textContent = `${jobs.length} jobs · ${human} need you`;
   document.getElementById("legend").innerHTML =
     `<span><span class="chip">✓</span> verify</span>` +

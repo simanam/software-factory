@@ -26,6 +26,43 @@ decide which file you write, its format, and which commands you may run. In part
 - **ponytail** runs at its `full` level, for this job only. Its "end your reply with what you
   skipped" maps to the *Skipped / not checked* or *Not checked* section of the file you write.
 
+## architect
+- `pstack/architect/SKILL.md`: trace every system the change touches, sketch two different shapes,
+  pick the one where each piece of state has one owner. Its *Options considered* section is this.
+  (It suggests `arena` for a contested design; you have no sub-agents, so write the two shapes out.)
+- `pstack/principle-exhaust-the-design-space/SKILL.md`: for a decision with no precedent in the
+  codebase, compare real alternatives before committing.
+- `pstack/principle-foundational-thinking/SKILL.md` and `pstack/principle-model-the-domain/SKILL.md`:
+  get the data shape right first; make invalid states unrepresentable. This is *Data model and ownership*.
+- `pstack/principle-make-operations-idempotent/SKILL.md` and
+  `pstack/principle-separate-before-serializing-shared-state/SKILL.md`: *Consistency and idempotency*.
+- `mattpocock/domain-modeling/SKILL.md` (+ `ADR-FORMAT.md`, `GLOSSARY-FORMAT.md`): sharpen the
+  terms and record decisions. Write the glossary and ADRs **inside** architecture.md (*Decisions*,
+  and terms in *Summary* or *Data model*); the first slice that needs them copies them into the repo.
+- `mattpocock/research/SKILL.md`: facts about third-party APIs, limits and prices come from primary
+  sources, cited. Do the reading yourself (no background agent).
+- `mattpocock/codebase-design/SKILL.md`: for an existing project, where the change lands in the
+  current modules.
+- **Reliability and scale (the factory's own checklist; no upstream skill covers it).** For each
+  dependency ask: what if it is slow, down, or returns garbage; what if a request runs twice; what
+  if two run at once; what if a deploy dies halfway. For scale: name the dominant access path and
+  the first limit it hits (connections, a rate limit, a table scan, memory, cost), with the number.
+  For data: where it is backed up, how long it is kept, and the steps of a restore. For operations:
+  how a human finds out something broke before a user tells them. Prefer a managed service and a
+  documented limit over a clever design. Design for the stated load, and write the next step up and
+  its trigger instead of building it.
+
+## planner
+- `mattpocock/to-tickets/SKILL.md`: tracer-bullet vertical slices with blocking edges, prefactors
+  first, expand-migrate-contract for a wide refactor. Its "quiz the user" step is the human's
+  approval of the whole plan, which the factory asks for after you; its "publish to the tracker"
+  is `slices.md` in the factory's format (your agent file), which `factory.py publish` turns into
+  backlog items.
+- `pstack/principle-sequence-verifiable-units/SKILL.md`: every slice ends in a verifiable state.
+- `pstack/principle-foundational-thinking/SKILL.md`: scaffold first (CI, tests, shared types).
+- `pstack/blast-radius/SKILL.md`: for an existing project, order slices so each one's blast
+  radius is small and checked by the slice before it.
+
 ## spec-writer
 - `mattpocock/to-spec/SKILL.md`: synthesise, do not interview. Its template informs ours; the
   section list in your agent file is the one you write.
@@ -35,6 +72,8 @@ decide which file you write, its format, and which commands you may run. In part
   slice that ends in a verifiable state.
 - `pstack/principle-never-block-on-the-human/SKILL.md`: `STATUS: QUESTIONS` is for product calls
   and one-way doors only. Anything reversible, decide and record under *Assumptions*.
+- **A slice of a plan** (`request.md` says "Part of plan ..."): the plan's `architecture.md` is
+  an approved decision. Spec within it; a spec that needs to change it asks under QUESTIONS.
 
 ## builder
 - `ponytail/ponytail/SKILL.md`: the smallest complete change. Your agent file already carries
@@ -61,6 +100,9 @@ decide which file you write, its format, and which commands you may run. In part
   needs a line in build.md saying why the finding is wrong, and the security reviewer judges it.
 
 ## review-code
+- **A slice of a plan** (`request.md` says "Part of plan ..."): also check the diff against the
+  plan's `architecture.md`: component boundaries, data ownership, the failure behaviour it promises.
+  A contradiction is a `must`; the design changes through a new plan, not inside a slice.
 - `mattpocock/code-review/SKILL.md`: the two axes, **Spec** and **Standards**, and its smell
   baseline. The fixed point is `<base>`; the spec is `<job>/spec.md`. Run both axes yourself in
   sequence (no sub-agents) and report them in separate subsections.

@@ -22,6 +22,10 @@
 | Read the diff and form hypotheses before the builder's summary; grade earlier findings | super-board `super-review` | `reviewing.md` |
 | Guard hooks: no push, no secret reads, no deletes outside the work area | super-board hooks | `guard.py`, scoped per agent |
 | Approval brief with merge danger (one-way or two-way door, blast radius) | mattpocock `pr` | `factory-approver` |
+| Tracer-bullet vertical slices with blocking edges; prefactor first; expand-migrate-contract for wide refactors | mattpocock `to-tickets` (vendored) | `factory-planner`, `slices.md`, blocker-aware `next` |
+| Two shapes before code; one owner per piece of state; idempotent operations; separate before serializing shared state; model the domain | pstack `architect` + principles (vendored) | `factory-architect`, `architecture.md` |
+| Glossary and decision records, written the moment they crystallise | mattpocock `domain-modeling` (vendored) | *Decisions* in `architecture.md` |
+| Failure modes, capacity and its first limit, backup and restore, how a human finds out: no upstream skill covers it | the factory's own (playbook *architect*) | required sections checked by `arch-status` |
 | Trust pyramid (deterministic, then runtime/formal verification, then prose); every correction becomes a check; most tokens go to verification; feature maps; a reusable driver CLI | Lauren Tan (pstack) talks, 2026 | `verify_stack`, `factory.py stack`, reviewing.md 3b, the project's `verify-<app>` skill |
 
 ## Vendored, not just borrowed (v1.1)

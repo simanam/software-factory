@@ -23,7 +23,10 @@ def sh(cmd, cwd, check=True, env=None, input=None):
     return p
 
 
-class FactoryTest(unittest.TestCase):
+class FactoryCase(unittest.TestCase):
+    """A throwaway repo with the factory installed, and helpers. No tests of its own, so
+    other test modules can build on it without re-running these."""
+
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="factory-test-")).resolve()
         self.repo = self.tmp / "proj"
@@ -64,6 +67,8 @@ class FactoryTest(unittest.TestCase):
         wt = Path(self.board_job(jid)["repos"]["proj"]["worktree"])
         return jid, wt
 
+
+class FactoryTest(FactoryCase):
     def test_doctor_after_install(self):
         self.assertIn("healthy", self.F("doctor").stdout)
 
@@ -218,11 +223,24 @@ class FactoryTest(unittest.TestCase):
         sh("git add -A && git commit -qm late", wt)
         self.assertEqual(self.F("merge", jid, check=False).returncode, 6)
 
-    def test_merge_refuses_dirty_base_checkout(self):
-        jid, wt = self._passing_job()
-        (self.repo / "app.txt").write_text("edited by a human\n")
+    def test_merge_refuses_only_local_edits_it_would_touch(self):
+        jid, wt = self._passing_job()                       # the job adds ok.txt
+        (self.repo / "ok.txt").write_text("a human's own ok.txt\n")
         self.assertEqual(self.F("merge", jid, check=False).returncode, 8)
+        self.assertEqual((self.repo / "ok.txt").read_text(), "a human's own ok.txt\n")
+        (self.repo / "ok.txt").unlink()
+        (self.repo / "app.txt").write_text("edited by a human\n")   # unrelated: merges, edit kept
+        self.assertTrue(self.J("merge", jid)["merged"])
         self.assertEqual((self.repo / "app.txt").read_text(), "edited by a human\n")
+
+    def test_merge_after_next_take_is_not_blocked_by_the_backlog(self):
+        bl = self.repo / "factory/backlog.md"
+        bl.write_text(bl.read_text() + "- [ ] [feature] Add ok file\n")
+        sh("git add -A && git commit -qm backlog", self.repo)
+        jid, wt = self._passing_job()
+        self.F("next", "--take", jid)                       # rewrites the tracked backlog.md
+        self.assertTrue(self.J("merge", jid)["merged"])
+        self.assertIn(f"- [x] [feature] Add ok file (job {jid})", bl.read_text())
 
     def test_backlog_next_and_intake_dedupe(self):
         bl = self.repo / "factory/backlog.md"

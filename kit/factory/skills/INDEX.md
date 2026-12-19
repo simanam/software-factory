@@ -9,6 +9,9 @@ Copied verbatim by `vendor/vendor.py sync`. Do not edit: overlays live in the ag
 | `mattpocock/code-review` | https://github.com/mattpocock/skills @ `349eb10` | `skills/engineering/code-review` |
 | `mattpocock/to-spec` | https://github.com/mattpocock/skills @ `349eb10` | `skills/engineering/to-spec` |
 | `mattpocock/codebase-design` | https://github.com/mattpocock/skills @ `349eb10` | `skills/engineering/codebase-design` |
+| `mattpocock/to-tickets` | https://github.com/mattpocock/skills @ `349eb10` | `skills/engineering/to-tickets` |
+| `mattpocock/domain-modeling` | https://github.com/mattpocock/skills @ `349eb10` | `skills/engineering/domain-modeling` |
+| `mattpocock/research` | https://github.com/mattpocock/skills @ `349eb10` | `skills/engineering/research` |
 | `pstack/create-verification-skill` | https://github.com/cursor/plugins @ `37a77f7` | `pstack/skills/create-verification-skill` |
 | `pstack/maintain-verification-skill` | https://github.com/cursor/plugins @ `37a77f7` | `pstack/skills/maintain-verification-skill` |
 | `pstack/principle-prove-it-works` | https://github.com/cursor/plugins @ `37a77f7` | `pstack/skills/principle-prove-it-works` |
@@ -19,6 +22,13 @@ Copied verbatim by `vendor/vendor.py sync`. Do not edit: overlays live in the ag
 | `pstack/principle-boundary-discipline` | https://github.com/cursor/plugins @ `37a77f7` | `pstack/skills/principle-boundary-discipline` |
 | `pstack/principle-sequence-verifiable-units` | https://github.com/cursor/plugins @ `37a77f7` | `pstack/skills/principle-sequence-verifiable-units` |
 | `pstack/principle-never-block-on-the-human` | https://github.com/cursor/plugins @ `37a77f7` | `pstack/skills/principle-never-block-on-the-human` |
+| `pstack/architect` | https://github.com/cursor/plugins @ `37a77f7` | `pstack/skills/architect` |
+| `pstack/blast-radius` | https://github.com/cursor/plugins @ `37a77f7` | `pstack/skills/blast-radius` |
+| `pstack/principle-model-the-domain` | https://github.com/cursor/plugins @ `37a77f7` | `pstack/skills/principle-model-the-domain` |
+| `pstack/principle-foundational-thinking` | https://github.com/cursor/plugins @ `37a77f7` | `pstack/skills/principle-foundational-thinking` |
+| `pstack/principle-make-operations-idempotent` | https://github.com/cursor/plugins @ `37a77f7` | `pstack/skills/principle-make-operations-idempotent` |
+| `pstack/principle-separate-before-serializing-shared-state` | https://github.com/cursor/plugins @ `37a77f7` | `pstack/skills/principle-separate-before-serializing-shared-state` |
+| `pstack/principle-exhaust-the-design-space` | https://github.com/cursor/plugins @ `37a77f7` | `pstack/skills/principle-exhaust-the-design-space` |
 | `super-board/pr-security-review` | https://github.com/EricTechPro/super-board @ `d0b7d5a` | `skills/pr-security-review` |
 | `ponytail/ponytail` | https://github.com/dietrichgebert/ponytail @ `c018488` | `skills/ponytail` |
 | `ponytail/ponytail-review` | https://github.com/dietrichgebert/ponytail @ `c018488` | `skills/ponytail-review` |

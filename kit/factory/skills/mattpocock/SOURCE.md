@@ -9,3 +9,6 @@ License: LICENSE (copied to ./LICENSE)
 - `skills/engineering/code-review` -> `./code-review/`
 - `skills/engineering/to-spec` -> `./to-spec/`
 - `skills/engineering/codebase-design` -> `./codebase-design/`
+- `skills/engineering/to-tickets` -> `./to-tickets/`
+- `skills/engineering/domain-modeling` -> `./domain-modeling/`
+- `skills/engineering/research` -> `./research/`
